@@ -218,8 +218,8 @@
   let releaseMeta = {
     version: "5.0.0",
     size: "41.6 MB",
-    url: "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/latest",
-    download_url: "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/latest",
+    url: "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases",
+    download_url: "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.0.0/TrueHDRPhotoConverter-v5.0.0-win-x64.zip",
   };
 
   function safeStorageGet(key) {
@@ -320,7 +320,7 @@
 
     const heroBtn = document.getElementById("hero-download-btn");
     const ctaBtn = document.getElementById("cta-download-btn");
-    const targetUrl = releaseMeta.url || releaseMeta.download_url;
+    const targetUrl = releaseMeta.download_url || releaseMeta.url;
     if (heroBtn && targetUrl) heroBtn.href = targetUrl;
     if (ctaBtn && targetUrl) ctaBtn.href = targetUrl;
 
