@@ -1,0 +1,9 @@
+{
+  "version": "5.0.0",
+  "url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/latest",
+  "download_url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/latest/download/TrueHDRPhotoConverter-v5.0.0-win-x64.zip",
+  "release_date": "2026-12-04",
+  "size": "41.6 MB",
+  "platform": "Windows 11 / 10 (64-bit x64)",
+  "notes": "Unified native Windows 11 edition (.NET 10 + WinUI 3 + C++23 TrueHDRCore.dll), automatic PNG HDR metadata detection (cICP / ICC / cLLI / mDCV), compact 2x2 dashboard, instant Stop abort, and slim 41.6 MB portable ZIP."
+}

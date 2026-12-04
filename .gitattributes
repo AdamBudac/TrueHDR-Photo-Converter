@@ -1,24 +1,51 @@
 # Auto-detect text files and normalize line endings to LF in the repository
 * text=auto eol=lf
 
-# Keep Python, Markdown, JSON, QSS, INI, and shell scripts LF
-*.py text eol=lf
-*.md text eol=lf
+# .NET 10 / C# / WinUI 3
+*.cs text eol=lf
+*.xaml text eol=lf
+*.csproj text eol=lf
+*.slnx text eol=lf
+*.props text eol=lf
+*.targets text eol=lf
+
+# Native C++23 / CMake / vcpkg overlays
+*.cpp text eol=lf
+*.hpp text eol=lf
+*.h text eol=lf
+*.c text eol=lf
+*.cmake text eol=lf
+*.inc text eol=lf
+*.patch text eol=lf
+CMakeLists.txt text eol=lf
+
+# Web (GitHub Pages), CI & configuration
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.svg text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
 *.json text eol=lf
-*.qss text eol=lf
+*.md text eol=lf
 *.ini text eol=lf
+*.cfg text eol=lf
 *.txt text eol=lf
 *.sh text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.nojekyll text eol=lf
 
 # Keep Windows scripts CRLF
+*.ps1 text eol=crlf
 *.bat text eol=crlf
 *.cmd text eol=crlf
-*.ps1 text eol=crlf
 
 # Explicitly mark image, archive, and binary formats as binary (no diff/EOL mangling)
 *.png binary
 *.jpg binary
 *.jpeg binary
+*.webp binary
 *.jxl binary
 *.heic binary
 *.heif binary
@@ -27,5 +54,7 @@
 *.ico binary
 *.exe binary
 *.dll binary
-*.pyd binary
+*.lib binary
+*.pdb binary
+*.pri binary
 *.zip binary

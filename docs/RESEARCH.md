@@ -41,13 +41,38 @@ Zdroje, technické overenia a kľúčové rozhodnutia projektu **TrueHDR Photo C
 - **Poznámka k budúcemu JXL a HEIC GainMap:**
   - Keďže `cjxl 0.13.0` ani nainštalovaný `heif-enc` (`libheif 1.23.4`, bez experimentálneho PR #1503 `tmap` API) a `ultrahdr_app 1.5.1` zatiaľ nemajú stabilnú Windows CLI podporu pre ISO 21496-1 Gain Map, HDR JXL aj HDR HEIC sa zatiaľ vždy generujú iba raz ako `_HDR-PQ.jxl` / `_HDR-PQ.heic`, ak je zapnutý aspoň jeden z HDR checkboxov (`HDR/PQ` alebo `HDR/GainMap`). Po pridaní podpory (`libultrahdr v2.x` / `libheif` `tmap` pre HEIC a budúce `cjxl` pre JXL) sa toto správanie jednoducho rozdelí na samostatné `_HDR-PQ` a `_HDR-GM` výstupy rovnako ako pri AVIF.
 
-## 5. Zdroje a špecifikácie
+## 5. Natívne `C++23` jadro, oprava HEVC `Main 10` (`profile_idc=2`), `tmap`, `jhgm` a prenosný WinUI 3 toolchain (`2026-12-03`)
+
+- **Príčina HEVC `RExt (profile_idc = 4)` namiesto `Main 10 (profile_idc = 2)` v `x265`:**
+  - Pri analýze zdrojového kódu `x265/source/encoder/level.cpp` sa zistilo, že aj pri nastavení `full_range_flag = 0` a `--profile main10` akákoľvek konfigurácia s `param.totalFrames == 1` alebo `param.keyframeMax <= 1` zapne `intraConstraintFlag = true`, čím `x265` potichu prepne 10-bit stream na profil `Profile::MAINREXT (profile_idc = 4)` (ktorý GPU HW dekodéry ako D3D11VA / NVDEC / QSV neakcelerujú).
+  - Oprava v našom vcpkg overlayi `native/vcpkg-overlays/libheif/portfile.cmake` (`encoder_x265.cc`): nastavenie `main`/`main10`, `totalFrames = 0`, `keyframeMax = 250`, `bframes = 0`, `lookaheadDepth = 0`, `bRepeatHeaders = 1` generuje čisté jedno-snímkové IDR dlaždice (512×512) so skutočným **`Main (profile_idc = 1)`** (8-bit SDR) a **`Main 10 (profile_idc = 2)`** (10-bit limited-range Rec.2020 PQ).
+- **ISO 21496-1 `tmap` (HEIC/AVIF) vs. `jhgm` (JXL) binárna serializácia:**
+  - HEIF/AVIF `tmap` box začína extra hlavičkovým bajtom `uint8 version = 0` pred štruktúrou `GainMapMetadata` (overené v `libavif 1.4.2/src/write.c`).
+  - JXL `jhgm` box tento extra `tmap` bajt **neobsahuje** (overené priamo v `libjxl 0.13.0/lib/extras/gain_map.cc`): začína `u8 jhgm_version = 0`, `be16 meta_sz`, čistými `GainMapMetadata`, `u8 ce_sz`, presným LSB-first JXL `ColorEncoding` (`{0x01}` pre sRGB / `{0x90, 0x47, 0x0F}` pre BT.2100 PQ D65 Relative), `be32 alt_icc_sz = 0` a nahým JXL codestreamom Gain Mapy, pridaným cez `JxlEncoderAddBox(enc, "jhgm", ...)`.
+- **Jednotná ISO 21496-1 Gain Map matematika a Adobe `HDR-first`:**
+  - Použitím normového ofsetu `offset_sdr = offset_hdr = 1/64 = 0,015625` a reálneho vrcholového jasu scény (`max(205, peak_nits) / 203`) namiesto stropu `49,26` (10 000 nitov) sa odstránil banding a stmavenie v prísnych ISO 21496-1 prehliadačoch (5–7× vyššia presnosť 8-bit Gain Mapy).
+  - Pre **AVIF, HEIC (`tmap`) a JXL (`jhgm`)** je v `TrueHDRCore.dll` podporovaný predvolený smer **`sdr_first`** (8-bit SDR základ + zosilňovacia Gain Mapa) aj voliteľný **Adobe `hdr_first`** (10-bit/PQ Rec.2020 základ + stlmovacia Gain Mapa do SDR), pri striktnom dodržaní `4:2:0` subsamplingu (okrem natívneho JXL XYB).
+- **Build WinUI 3 bez globálneho Visual Studia:**
+  - `Microsoft.WindowsAppSDK 2.7.0` + `Microsoft.Windows.SDK.BuildTools.MSIX 1.7.261201100` umožňuje čistý `dotnet build` / `dotnet publish` s lokálnym `.tools/dotnet/` (`.NET 10.0.404`) bez inštalácie VS IDE, za podmienky, že `NUGET_PACKAGES` leží na rovnakom disku (`.tools/nuget/`), aby `makepri.exe` nenarazil na chybu krížovej cesty `PRI252`.
+
+## 6. Audit kodekov Python vs. C++23 a detekcia PNG HDR metadát (`2026-12-04`)
+
+- **Rozhodnutie o zrušení Python edície (`v5.0.0`):**
+  - Overenie `pillow-heif 1.8.1`, `imagecodecs 2026.11.11`, `heif-enc 1.23.4` a `cjxl 0.13.0` potvrdilo, že v čistom Pythone ani cez dostupné CLI nástroje nemožno zapisovať ISO/IEC 23008-12 HEIC `tmap` Gain Mapy ani ISO 21496-1 JPEG XL `jhgm` Gain Mapy (v oboch smeroch `-SF` aj `-HF`), a AVIF Gain Map stále vyžaduje externý `avifgainmaputil.exe`.
+  - Projekt bol preto pre `v5.0.0` zjednotený výhradne na natívnu Windows 11 architektúru (`.NET 10` + `WinUI 3` + `C++23 TrueHDRCore.dll`) priamo v root priečinku repozitára.
+- **Reálne PNG HDR metadáta (`HDRFrame` vs. `Lightroom`):**
+  - Analýza 17 reálnych HDR screenshotov z `HDRFrame` potvrdila prítomnosť štandardných PNG 3rd Edition hlavičiek pred `IDAT`: `IHDR` 16-bit RGB, `cICP` (`primaries=9`, `transfer=16` PQ, `matrix=0`, `full_range=1`), `cLLI` (reálne `maxCLL`/`maxFALL`) a `iCCP` (`RGB_D65_202_Rel_PeQ`), bez `_HDR` v názve súboru.
+  - Nový `PngMetadataInspector` číta len PNG hlavičky pred `IDAT` (priorita: `cICP` → ICC `cicp` tag → `cLLI`/`mDCV` → názov `iCCP` → `sRGB` → fallback `_HDR` v názve), čím spoľahlivo deteguje HDR fotky z Lightroomu aj screenshoty z HDRFrame pri zachovaní `_BW` triedenia.
+
+## 7. Zdroje a špecifikácie
 
 - [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) v3.2.1
 - [libjxl](https://github.com/libjxl/libjxl) v0.13.0
-- [libheif](https://github.com/strukturag/libheif) v1.23.4
-- [libavif](https://github.com/AOMediaCodec/libavif) v1.4.2
-- [libultrahdr](https://github.com/google/libultrahdr) v1.5.1 (MSYS2 CLI) / v2.0.2 (upstream)
-- [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) v3.5.4 / v3.5.5
-- [ITU-T H.273 / ISO 23091-2](https://www.itu.int/rec/T-REC-H.273) – Kódy CICP pre Primaries, Transfer a Matrix
-- ISO/IEC 21496-1 – Gain map metadata for image conversion
+- [libheif](https://github.com/strukturag/libheif) v1.23.7 (custom overlay)
+- [x265](https://bitbucket.org/multicoreware/x265_git) v4.3 (multi-bit-depth 8+10-bit AVX2 overlay)
+- [libavif](https://github.com/AOMediaCodec/libavif) v1.4.2 (`aom` v3.15.3, `dav1d` v1.5.5)
+- [libultrahdr](https://github.com/google/libultrahdr) v2.0.2
+- [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) v3.5.5 (`openjph` v0.32.0, `Imath` v3.2.3)
+- [LittleCMS](https://github.com/mm2/Little-CMS) v2.19.1
+- [PNG Third Edition (`cICP`, `cLLI`, `mDCV`)](https://www.w3.org/TR/png-3/) & [ITU-T H.273 / ISO 23091-2](https://www.itu.int/rec/T-REC-H.273) – Kódy CICP pre Primaries, Transfer a Matrix
+- ISO/IEC 21496-1 & ISO/IEC 23008-12 (`tmap` / `altr`) – Gain map metadata & HEIF tone mapping derived items

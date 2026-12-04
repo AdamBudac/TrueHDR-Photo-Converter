@@ -1,67 +1,47 @@
 # 🛠️ Developer Guide (`README-DEVELOPER.md`)
 
-Technical guide for setting up, developing, testing, and building **TrueHDR Photo Converter**.
+Technical guide for setting up, developing, testing, and building **TrueHDR Photo Converter (`v5.0.0`)** (`.NET 10` `C#` + **WinUI 3** + **`C++23` `TrueHDRCore.dll`**).
 
 ---
 
 ## 1. Architecture Overview
 
-The project adheres to Clean Architecture and headless-first principles:
-
-- `src/models.py` – Core data contracts, `ImageType`, `AppSettings`, pure mathematical helpers (zero external dependencies).
-- `src/config.py` – Configuration persistence (portable `data/` vs. `%APPDATA%`), `bin/` PATH prioritization, tool detection, and logging configuration.
-- `src/classifier.py` – Deterministic suffix classification and grouping (`_BW`, `_HDR`, `_BW_HDR`).
-- `src/renamer.py` – Rename plan construction (`space_after_prefix`, zerofill 1–99) and collision-safe disk execution.
-- `src/python_encoders.py` – Native Python encoders backed by `imagecodecs` (8/16-bit PNG decode via `libpng`, JPEG SDR, Ultra HDR JPEG 4:2:0, AVIF SDR/HDR-PQ), `pillow-heif` (HEIC SDR/HDR-PQ), and `Pillow`/`NumPy`.
-- `src/exr_encoder.py` – Native Python `OpenEXR 3.5.5` linear 16-bit half-float HDR EXR encoder (all 14 compressions, Rec.2020 `chromaticities`, `whiteLuminance = 203.0`).
-- `src/converter.py` – Stateless conversion orchestrator, retry runner (max 2 attempts), error isolation, and bundled `cjxl` / `avifgainmaputil` CLI calls.
-- `src/worker.py` – Orchestration worker (`QThread` in GUI, synchronous call in CLI).
-- `src/results.py` – Diagnostic models, step outcomes, and run summaries.
-- `src/gui.py` & `src/summary_dialog.py` – PySide6 user interface and modal summary dialog.
-- `src/cli.py` – Headless CLI entry point using `argparse`.
+- `native/TrueHDRCore/` – C++23 native codec DLL (`include/truehdr_core.h`, `src/{common,color_math,iso21496}.hpp`, `src/{png_io,jpeg_encoder,avif_encoder,heic_encoder,jxl_encoder,exr_encoder,truehdr_api}.cpp`, `tests/core_smoke_test.cpp`). Zero Python, zero FFmpeg, and zero external CLI dependencies.
+- `native/vcpkg.json` & `native/triplets/x64-windows-portable.cmake` – Pinned static release builds (`/MD` CRT) of `libpng`, `libjpeg-turbo`, `libavif` (`aom` + `dav1d`), `libjxl`, `OpenEXR` (`openjph` + `imath`), `lcms2`, `libde265`, plus CMake FetchContent `google/libultrahdr v2.0.2`.
+- `native/vcpkg-overlays/` – Two custom port overlays:
+  - `x265/` – Builds multi-bit-depth **8-bit + 10-bit AVX2 SIMD `x265 4.3`** merged into a unified `x265-static.lib` (with quoted NASM include paths for spaces in directories).
+  - `libheif/` – Patches `libheif 1.23.7` (`encoder_x265.cc` for pure HW-decodable HEVC `Main`/`Main 10` profiles + `tmap_extension.inc` adding ISO/IEC 23008-12 `heif_context_add_tmap_gain_map`).
+- `src/TrueHDR.Core/` – Headless `.NET 10` class library (`Models/`, `Services/`, `Cli/`):
+  - `PngMetadataInspector.cs` – Header-only PNG chunk scanner (`cICP`, ICC `cicp`, `cLLI`/`mDCV`, `iCCP`, `sRGB`) for real HDR detection without decoding pixels.
+  - `FileClassifier.cs` & `FileRenamer.cs` – Metadata-first classification with filename fallback, Color/B&W (`_BW`) grouping, and 64-bit counter (`0`–`999,999,999,999`) + Auto/Manual zerofill planning.
+  - `NativeCodecBridge.cs` & `OutOfProcessCodecEngine.cs` – Source-generated `[LibraryImport]` bridge plus hidden child worker process (`--worker-loop --parent-pid <pid>`, UTF-8 without BOM JSON IPC) enabling `< 50 ms` instant cancellation.
+  - `ConversionPipeline.cs` & `BatchProcessor.cs` – Atomic `Tempfile_*` writes, 2-attempt retry, per-output live progress (`ProgressStage`, `CurrentOutput`, `CurrentOutputFile`), and structured logs.
+  - `SettingsStore.cs` & `UpdateChecker.cs` – Split `settings_app.ini` / `settings_data.cfg` persistence and GitHub Pages / Releases version checker.
+- `src/TrueHDRPhotoConverter/` – WinUI 3 Fluent Design Windows 11 desktop host (`Program.cs`, `App.xaml`, `MainWindow.xaml/.cs`, `Services/{LocalizationService,NativeFolderPicker}.cs`, `Views/SummaryDialog.cs`).
+- `tests/TrueHDR.Core.Tests/` – xUnit unit, PNG metadata, cancellation, and full 15-output native DLL interop pipeline tests.
+- `web/` & `.github/workflows/pages.yml` – Zero-build static GitHub Pages website (`index.html`, `styles.css`, `app.js`, `assets/`, `.nojekyll`) plus `web/version.json` consumed by `UpdateChecker.cs` and deployed automatically via GitHub Actions (`Settings → Pages → Source: GitHub Actions`).
 
 ---
 
-## 2. Development Setup
+## 2. Local Setup & Build — Zero Global Visual Studio Needed
 
-1. Verify Python version (`3.13.17`):
+All developer tools live locally inside gitignored `.tools/`:
+
+1. **Bootstrap local toolchain (first time only):**
    ```powershell
-   python --version
+   pwsh -File .\scripts\bootstrap-tools.ps1
    ```
-2. Install Python dependencies (includes native compiled wheels for JPEG, Ultra HDR JPEG, HEIC, AVIF, and OpenEXR):
+   Installs `.tools/dotnet/` (`.NET 10 SDK`), `.tools/msvc/` (portable `MSVC 14.44` + `Windows 11 SDK 26100` + `vcvars` shims), `.tools/cmake/`, `.tools/ninja/`, `.tools/nasm/`, `.tools/vcpkg/`, and configures same-drive `.tools/nuget/` cache (required so WinUI `makepri.exe` avoids cross-drive `PRI252` errors).
+2. **Build everything + run C++23 & xUnit tests:**
    ```powershell
-   pip install -r requirements.txt
+   pwsh -File .\scripts\build-all.ps1
    ```
-3. Populate local `bin/` (gitignored) with bundled Windows CLI binaries for JXL and AVIF Gain Map:
-   - `bin/avifgainmaputil.exe` (`libavif 1.4.2`, standalone static)
-   - `bin/cjxl.exe` + its companion DLLs (`libjxl 0.13.0`: `jxl.dll`, `jxl_cms.dll`, `jxl_threads.dll`, `brotli*.dll`, `libpng16.dll`, `zlib1.dll`, `jpeg62.dll`, `libwebp.dll`, `libsharpyuv.dll`, `gif.dll`)
-
----
-
-## 3. Running Automated Tests
-
-Tests use a project-local temp directory configured via `pytest.ini`:
-
-```powershell
-# Run full test suite (unit, integration, retry, Qt GUI regression)
-python -m pytest -v
-```
-
----
-
-## 4. Building Standalone Windows Releases
-
-`tools/build_exe.py` builds both GitHub Release artifacts automatically (embedding `bin/` and required native Python Cython modules):
-
-```powershell
-# Build BOTH dist/TrueHDRPhotoConverter.exe (onefile) and dist/TrueHDRPhotoConverter.zip (portable onedir)
-python tools/build_exe.py
-
-# Or build only one target:
-python tools/build_exe.py --onefile
-python tools/build_exe.py --onedir
-```
-
-### Release Artifacts Produced in `dist/`
-- `dist/TrueHDRPhotoConverter.exe` — Single-file EXE (`--onefile`, `bin/` extracted to `_MEIPASS/bin/` at runtime; settings in `%APPDATA%\TrueHDRPhotoConverter\`).
-- `dist/TrueHDRPhotoConverter.zip` — Deflate level-9 ZIP archive of `TrueHDRPhotoConverter/` (`TrueHDRPhotoConverter.exe`, `_internal/`, `bin/`); the temporary unpacked folder is removed automatically after zipping. Portable settings (`data/settings.json`) and logs (`data/logs/`) are created automatically on first launch.
+3. **Build + publish portable self-contained WinUI 3 release (`dist/TrueHDRPhotoConverter/`):**
+   ```powershell
+   pwsh -File .\scripts\build-all.ps1 -Publish
+   ```
+4. **Interactive shell development (optional):**
+   ```powershell
+   . .\scripts\use-tools-env.ps1
+   dotnet test .\tests\TrueHDR.Core.Tests\TrueHDR.Core.Tests.csproj -c Release -p:Platform=x64
+   ```

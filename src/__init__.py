@@ -1,1 +1,0 @@
-# TrueHDR Converter – src package

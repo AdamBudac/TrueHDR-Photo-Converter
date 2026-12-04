@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "truehdr-core",
+  "version-semver": "1.0.0",
+  "builtin-baseline": "794de0fc4752561d5a17c34f83195b3192e9764f",
+  "dependencies": [
+    "libpng",
+    {
+      "name": "libjpeg-turbo",
+      "features": ["turbojpeg"]
+    },
+    {
+      "name": "libavif",
+      "default-features": false,
+      "features": ["aom", "dav1d"]
+    },
+    "x265",
+    {
+      "name": "libheif",
+      "default-features": false,
+      "features": ["hevc", "libde265"]
+    },
+    "libjxl",
+    "openexr",
+    "lcms"
+  ]
+}

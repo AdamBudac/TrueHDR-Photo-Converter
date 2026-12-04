@@ -5,6 +5,111 @@ Formát vychádza z [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) a p
 
 ---
 
+## [2026-12-04] — Statická webstránka (`web/`) a GitHub Actions nasadenie na GitHub Pages + automatický Release ZIP
+
+**Súbory zmenené:**
+- `.github/workflows/pages.yml` – Pridaný oficiálny GitHub Actions workflow (`actions/checkout@v4`, `configure-pages@v5`, `upload-pages-artifact@v3`, `deploy-pages@v4`), ktorý pri zmene vo `web/` (alebo manuálne cez `workflow_dispatch`) nasadí statický obsah priečinka `web/` na GitHub Pages bez znečistenia rootu repozitára ani `docs/`.
+- `web/{index.html,styles.css,app.js,version.json,.nojekyll}`, `web/assets/{favicon.svg,screenshot-en-dark.png,screenshot-en-light.png,screenshot-sk-dark.png,screenshot-sk-light.png,screenshot-cs-dark.png,screenshot-cs-light.png}`, `scripts/capture-web-screenshots.ps1` – Vytvorená moderná responzívna statická stránka v štýle **Windows 11 Fluent 2** s azúrovo-ružovým gradientom `True HDR & SDR` na 1. riadku a jednoliatym 2. riadkom (`Photo Batch Converter` / `Dávkový konvertor fotografií`), jednoikonovým prepínaním **Tmavej/Svetlej témy** (čisté CSS bez SVG `hidden` bugu), fixným GPU-kompozitovaným navbarom bez trasenia pri scrollovaní (nahradené `background-attachment: fixed` za `body::before`), živou lokalizáciou **EN / SK / CZ** s automatickým prepínaním 6 reálnych WinUI 3 screenshotov podľa jazyka aj témy (`screenshot-{lang}-{theme}.png`), maticou natívnych kodekov, schémou prípon, čistým footerom bez verzie a jednotným `web/version.json` kompatibilným s `UpdateChecker.cs`. Pridaný pomocný skript `scripts/capture-web-screenshots.ps1` na opakovateľné zachytenie reálnych WinUI 3 screenshotov.
+- `scripts/build-all.ps1` – Pridané automatické balenie prenosného release archívu `dist/TrueHDRPhotoConverter-v<verzia>-win-x64.zip` (`41,64 MB`) po dokončení `-Publish`.
+- `README.md`, `AGENTS.md`, `docs/{README-DEVELOPER,README-AI-AGENT,CHANGELOG}.md` – Doplnená dokumentácia pre `web/` a `.github/workflows/pages.yml`.
+
+**Postup overenia:**
+- Vizuálna kontrola všetkých 6 zachytených reálnych WinUI 3 screenshotov (`screenshot-{en,sk,cs}-{dark,light}.png` — čistý Windows 11 MicaAlt layout bez osobných ciest) a statická kontrola syntaxe súborov `.github/workflows/pages.yml`, `web/version.json`, `web/index.html`, `web/styles.css`, `web/app.js` a `web/assets/favicon.svg`.
+
+---
+
+## [2026-12-04] — Verzia `5.0.0`: Jednotná natívna Windows 11 architektúra v roote, odstránenie Python verzie, detekcia PNG HDR metadát a 2×2 dashboard
+
+**Súbory zmenené:**
+- `python/` *(zmazané)*, `csharp/*` → root (`native/`, `src/`, `tests/`, `scripts/`, `dist/`, `TrueHDRPhotoConverter.slnx`) – Úplne odstránená zastaraná Python (`PySide6`) edícia (po overení neexistencie natívneho HEIC `tmap` a JXL `jhgm` Gain Map zápisu v `pillow-heif`, `imagecodecs`, `heif-enc` a `cjxl`) a celý C# / WinUI 3 / C++23 projekt presunutý priamo do rootu repozitára.
+- `src/TrueHDR.Core/{TrueHDR.Core.csproj,Services/UpdateChecker.cs}`, `src/TrueHDRPhotoConverter/TrueHDRPhotoConverter.csproj` – Zvýšená verzia aplikácie na **`5.0.0`** (`FileVersion = 5.0.0.0`).
+- `scripts/{bootstrap-tools,use-tools-env,build-all}.ps1`, `.gitignore` – Aktualizované cesty na root štruktúru (`native/`, `src/`, `tests/`, `dist/`) a odstránené Python/PyInstaller záznamy.
+- `.vscode/mcp.json`, `.agents/plugins/project-mcp/mcp_config.json`, `.agents/rules/clean-architecture.md`, `.github/instructions/clean-architecture.instructions.md`, `AGENTS.md` – Odstránené Python-only MCP servery (`pyside6`, `ffmpeg-skill`), nahradené Qt/PySide6 pravidlá natívnymi WinUI 3 / `.NET 10` ekvivalentmi a zjednotený agentický kontext.
+- `src/TrueHDR.Core/Services/{PngMetadataInspector,FileClassifier,BatchProcessor,ConversionPipeline,OutOfProcessCodecEngine,FileRenamer,SettingsStore}.cs`, `src/TrueHDR.Core/Models/{AppSettings,ProcessingModels}.cs`, `src/TrueHDR.Core/Cli/CliRunner.cs` –
+  - ✅ Pridaný hlavičkový inšpektor PNG (`PngMetadataInspector`: priorita `cICP` PQ/HLG → ICC `cicp` → `cLLI`/`mDCV` → názov `iCCP` → `sRGB` → fallback `_HDR` v názve) pri zachovaní triedenia Color / B&W (`_BW`).
+  - ✅ Opravený UTF-8 BOM bug (`0xEF 0xBB 0xBF`) v `OutOfProcessCodecEngine` (`UTF8Encoding(false)`), čím zmizol falošný 2. pokus pri prvom enkodovanom súbore.
+  - ✅ Pridané lokalizovateľné fázy (`ProgressStage`) a 1-based sledovanie aktuálneho výstupu (`[x/y | a/b] Spracovávam ...: zdroj.png | výstup.ext`) popri presnom progress bare hotových výstupov.
+  - ✅ Rozšírené počiatočné počítadlo (`StartCounter`) na 64-bit `long` (`0` až `999 999 999 999`).
+- `src/TrueHDRPhotoConverter/{MainWindow.xaml,MainWindow.xaml.cs,Services/LocalizationService.cs,Views/SummaryDialog.cs}` –
+  - ✅ Kompaktný 2×2 dashboard (`Nastavenia | Názov`, `Kodeky a kvalita | SDR/HDR výstup`) bez nadpisov 2. úrovne a jedno dynamické tlačidlo v sekcii `Spracovanie` (modré `Spracovať obrázky` → červené `Zastaviť` s Áno/Nie potvrdením rovnakej farby tlačidiel).
+  - ✅ Automatické DPI-aware prispôsobenie výšky okna podľa obsahu hlavnej karty na obrazovkách `≥ 1080p` (`~824 px` pri 100 % mierke) a automatická maximalizácia pod `1080p` (minimum `1280×720`).
+  - ✅ Opravené zaoblenie aj uzamknutá šírka `SummaryDialog` (bez zúženia tlačidla `Otvoriť výstup` pri kliknutí), odstránená ikonka z title baru, doplnený odkaz `Web` (`https://adambudac.github.io/truehdr-photo-converter/`) a `GitHub` zarovnaný na `220 px` stĺpec v `O aplikácii`.
+- `README.md`, `docs/{README-SK,README-CZ,README-USER,README-USER-SK,README-USER-CZ,README-DEVELOPER,README-AI-AGENT,SPEC,TECH-STACK,IMPLEMENTATION_PLAN,RESEARCH,CHANGELOG}.md` – Kompletná aktualizácia celej dokumentácie na `v5.0.0` (bez zásahu do súkromného `docs/TODO.md`).
+
+**Postup overenia:**
+- `pwsh -NoProfile -File .\scripts\build-all.ps1 -Publish`
+- Kontrola `VersionInfo` publikovaného `dist\TrueHDRPhotoConverter\TrueHDRPhotoConverter.exe` a prítomnosti `TrueHDRCore.dll`
+- Overenie detekcie PNG metadát na `D:\Temp` (17 HDRFrame screenshotov) a `temp\` (Lightroom SDR+HDR pár)
+
+**Overené:**
+- `scripts\build-all.ps1 -Publish`: CMake/Ninja C++23 build `TrueHDRCore.dll` **PASS**, natívny test `truehdr_core_test.exe` **PASS**, `.NET 10` WinUI 3 build **0 Warning(s), 0 Error(s)**, `xUnit` **19/19 PASSED**, publikácia do `dist\TrueHDRPhotoConverter\` **úspešná**.
+- Publikovaný binárny súbor: `FileVersion = 5.0.0.0`, `ProductVersion = 5.0.0`, `TrueHDRCore.dll` prítomný v `dist\TrueHDRPhotoConverter\`.
+- Detekcia PNG metadát: `D:\Temp` → `17 PNG (0 SDR · 17 HDR)`, `temp\` → `2 PNG (1 SDR · 1 HDR)`.
+- **Zoštíhlenie `dist\TrueHDRPhotoConverter\`:** Nahradený metapackage `Microsoft.WindowsAppSDK` modulárnymi balíkmi (`WinUI`, `DWrite`, `Runtime` — odstránené nepoužívané `AI`, `ML`/`onnxruntime`/`DirectML`, `Search`, `Widgets` ~55 MB), zapnutý `.NET 10` trimming (`PublishTrimmed=true`, `TrimMode=partial`, `DebuggerSupport=false`, source-generated `JsonSerializerContext` v `OutOfProcessCodecEngine` a `SettingsStore`), prepísaný `NativeFolderPicker.cs` na priame COM vtable volania bez `IL2050` varovania a pridané automatické čistenie nepoužitých jazykových `.mui` priečinkov a `.pdb` v `scripts/build-all.ps1`. Výsledok: `dist/` klesol z **`264,05 MB` (`522` súborov)** na **`112,84 MB` (`141` súborov)** (`43,21 MB` v ZIPe), runtime overené spustením GUI (`HWND` vytvorený, čisté zatvorenie) aj `--worker-loop` IPC enkódovaním.
+- Kontrolný grep naprieč aktívnymi skriptami, MCP, pravidlami a dokumentáciou potvrdil 0 zastaraných `csharp/` / `python/` / `pyside6` / `pyinstaller` odkazov.
+
+---
+
+## [2026-12-03] — Verzia `4.1.0` (`python/` + `csharp/`), Wintoys 3-vrstvový kontajner hlavného okna, Home ikona a oprava slovenského preklepu
+
+**Súbory zmenené:**
+- `csharp/src/TrueHDR.Core/{TrueHDR.Core.csproj,Services/UpdateChecker.cs,Cli/CliRunner.cs}`, `csharp/src/TrueHDRPhotoConverter/TrueHDRPhotoConverter.csproj`, `python/src/{__init__,models,cli,main}.py` – Zjednotená verzia aplikácie na **`4.1.0`** pre `csharp/` aj `python/` vrátane `--version` v oboch CLI a rozlíšenia stavu `NewerThanPublished` v `UpdateChecker` (ak je lokálna verzia novšia než posledný GitHub release).
+- `csharp/src/TrueHDR.Core/Services/{OutOfProcessCodecEngine,BatchProcessor,ConversionPipeline}.cs`, `csharp/src/TrueHDRPhotoConverter/{Program.cs,MainWindow.xaml.cs}` – Okamžité zrušenie spracovania tlačidlom **Zastaviť** (< 50 ms) pomocou izolovaného skrytého worker procesu (`TrueHDRPhotoConverter.exe --worker-loop --parent-pid <pid>`), ktorý sa pri zrušení okamžite ukončí aj uprostred enkódovania (`x265`/`libaom`/`libjxl`/`OpenEXR`) a ihneď zmaže nedokončený `Tempfile_*` bez zanechania polovičných súborov.
+- `csharp/src/TrueHDRPhotoConverter/{MainWindow.xaml,MainWindow.xaml.cs,Views/SummaryDialog.cs}` – Pridaná nadradená zaoblená vrstva hlavného obsahu v štýle Wintoys (`LayerFillColorDefaultBrush`, `CornerRadius="8,0,0,0"` nad `MicaAlt` a pod kartami), zúžený a vycentrovaný 48 px bočný panel s aktívnym podfarbením tlačidla, vrchná ikona **Domov** (`&#xE80F;`), automatický `FileSystemWatcher` (250 ms debounce, 0 % záťaž v pokoji) + ikonové tlačidlo **Obnoviť** (`&#xE72C;`), ľudsky čitateľný formát času (hodiny/minúty/sekundy so skloňovaním SK/CZ/EN) a širší `SummaryDialog` s 3 rovnako širokými tlačidlami (`Otvoriť výstup`, `Otvoriť logy`, `Zavrieť`).
+- `csharp/src/TrueHDRPhotoConverter/Services/LocalizationService.cs`, `docs/{README-SK,IMPLEMENTATION_PLAN,CHANGELOG}.md` – Oprava slovenského preklepu `jednoprůchodový/ú` → `jednoprechodový/ú`.
+
+---
+
+## [2026-12-03] — Zjednodušenie vstupov len na PNG (odstránené hľadanie EXR / HDR JPEG), sprehľadnenie sekcie Nastavenia (`Súbory` / `Názov`), nové nadpisy a jednoznačný náhľad
+
+**Súbory zmenené:**
+- `csharp/src/TrueHDR.Core/Services/{FileClassifier,BatchProcessor,ConversionPipeline,NativeCodecBridge}.cs` – Odstránené zastarané hľadanie a kopírovanie vstupných `.exr` a HDR `.jpg/.jpeg` súborov (aplikácia teraz vyhľadáva výhradne `.png` obrázky; výstup `EXR (HDR only)` z HDR PNG ostáva zachovaný). Opravená podmienka plánovania `BatchProcessor` aj pre samostatný režim `HDR/GainMap (HDR First)`.
+- `csharp/src/TrueHDRPhotoConverter/{MainWindow.xaml,MainWindow.xaml.cs,Services/LocalizationService.cs}` –
+  - Sekcia `Nastavenia` rozdelená podnadpismi **`Súbory`** (riadok 1: `Načítať` / `Uložiť nastavenia`, riadok 2: `Vybrať priečinok` / `Otvoriť výstup`, riadok 3: cesta, riadok 4: počet nájdených PNG súborov) a **`Názov`** (riadky premenovania + jeden čistý náhľad v tvare `Náhľad: Pokus 1.ext`).
+  - Premenované nadpisy a štítky (EN / SK / CZ): **`Kodeky a kvalita`**, **`SDR/HDR výstup`**, **`HDR/GainMap (SDR First)`** a **`HDR/GainMap (HDR First)`**.
+- `csharp/tests/TrueHDR.Core.Tests/`, `docs/SPEC.md` – Aktualizované testy (`IsSupportedInput_AcceptsPngOnly`, `HDR-First ONLY` test) a špecifikácia.
+
+---
+
+## [2026-12-03] — Opravy WinUI 3 layoutu (bez posúvania UI), hover wheel bez fokusu, regex validácia polí, odznačenie po kliknutí mimo, presný zerofill a 100 % živá lokalizácia
+
+**Súbory zmenené:**
+- `csharp/src/TrueHDR.Core/Services/FileRenamer.cs`, `Models/AppSettings.cs`, `Models/CodecInfo.cs` – Opravený výpočet `Auto` zerofill na presnú zhodu s Pythonom (`1` cifra pre 1–9 fotiek, `2` cifry pre 10–99, `3` pre 100+; predvolené `ZeroFillDigits = 1`) a opravené popisky EXR kompresií (`LJ2K (Lossy HTJ2K)`, `PXR24 (Lossless 16-bit)`).
+- `csharp/src/TrueHDRPhotoConverter/MainWindow.xaml`, `MainWindow.xaml.cs`, `Services/LocalizationService.cs`, `Views/SummaryDialog.cs` –
+  - Opravené zlé centrovanie, orezávanie vpravo aj posúvanie UI pri zmene jazyka/prefixu (`HorizontalScrollMode="Disabled"`, `HorizontalScrollBarVisibility="Disabled"` na všetkých `ScrollViewer`och).
+  - Nahradené `NumberBox` (bez šípok vedľa polí) čistými číselnými `TextBox`mi s regex filtrom (`BeforeTextChanging`: iba povolené cifry a legálne znaky názvov súborov), automatickým orezaním rozsahu na `LostFocus` a **scrollovaním kolieskom myši pri hoveri bez kliknutia/fokusu** na všetkých číselných poliach aj `ComboBox`och (rovnako ako v Pythone).
+  - Kliknutie mimo vstupného poľa (alebo `Enter`) okamžite zruší fokus aktívneho poľa.
+  - Širšie `ComboBox`y (`310 px`) bez orezávania textu (`Automaticky (predvolený systémom)` / `Automaticky (predvolená systémom)`), vyčistená karta **O aplikácii** (knižnice výhradne pod sebou bez duplicitného jednoriadkového výpisu) a 100 % živý preklad aj pre stavovú lištu, výsledok aktualizácií, EXR kompresie a popis knižníc.
+- `csharp/tests/TrueHDR.Core.Tests/` – Rozšírené unit testy pre presný `Auto`/`Manual` zerofill (17/17 prešlo).
+
+---
+
+## [2026-12-03] — Nové suffixy `_HDR-GM-SF` / `_HDR-GM-HF`, oprava Browse, redesign WinUI 3 GUI (bočné menu, témy, EN/SK/CZ preklady, `settings_app.ini` + `settings_data.cfg`)
+
+**Súbory zmenené:**
+- `csharp/src/TrueHDR.Core/Models/AppSettings.cs`, `csharp/src/TrueHDR.Core/Services/{ConversionPipeline,SettingsStore,UpdateChecker}.cs`, `csharp/src/TrueHDR.Core/Cli/CliRunner.cs` – Nové oddelené výstupné prípony `_HDR-GM-SF` (SDR-first: JPEG, AVIF, HEIC, JXL) a `_HDR-GM-HF` (Adobe HDR-first: AVIF, HEIC, JXL) s možnosťou spustiť oba režimy naraz bez kolízie názvov; rozdelenie konfigurácie na `settings_app.ini` (jazyk + téma) a `settings_data.cfg` (konfigurácia konvertora s migráciou zo staršieho `settings.json`); pridaný `UpdateChecker` pre GitHub Releases / budúci statický `version.json`.
+- `python/src/converter.py`, `python/tests/{unit_tests,integration_test}.py` – Zosúladenie SDR-first Gain Map výstupov na `_HDR-GM-SF` (50/50 pytest prešlo).
+- `csharp/src/TrueHDRPhotoConverter/Services/{NativeFolderPicker,LocalizationService}.cs`, `MainWindow.xaml/.cs`, `Views/SummaryDialog.cs` – Oprava pádu po kliknutí na Browse (natívny Win32 COM `IFileDialog` `FOS_PICKFOLDERS`), odstránenie horného zeleného InfoBaru aj badge vedľa názvu aplikácie, minimálna veľkosť okna `1280×720`, vertikálne usporiadanie sekcií zhodné s Pythonom bez rušivých podtextov, kompaktné ikonové bočné menu (Segoe Fluent Icons: Konvertor, Aktualizácie, Pomocník, O aplikácii, Nastavenia), prepínanie svetlej/tmavej témy (v štýle Wintoys) a okamžitá lokalizácia **EN / SK / CZ** bez reštartu a bez straty rozpracovaných hodnôt.
+- `csharp/tests/TrueHDR.Core.Tests/` – Aktualizované a rozšírené xUnit testy (17/17 prešlo vrátane 15-výstupového end-to-end testu SDR + HDR-PQ + HDR-GM-SF + HDR-GM-HF + EXR).
+- `AGENTS.md`, `README.md`, `docs/*.md`, `docs/TODO.md` – Synchronizácia dokumentácie a doplnená poznámka pre budúcu statickú GitHub stránku aktualizácií do `docs/TODO.md` na výslovnú žiadosť používateľa.
+
+---
+
+## [2026-12-03] — Natívna Windows 11 edícia (`.NET 10` + `WinUI 3` + `C++23 TrueHDRCore.dll`), side-by-side `python/` + `csharp/`, HEIC `tmap` & JXL `jhgm` Gain Map, Adobe `HDR-first` a opravy všetkých auditovaných chýb kodekov
+
+**Súbory a štruktúra zmenené:**
+- `python/` – Presunutá celá pôvodná PySide6 edícia (`src/`, `tests/`, `tools/`, `bin/`, `requirements.txt`, `pytest.ini`) do priečinka `python/` pre paralelnú (side-by-side) údržbu.
+- `python/src/python_encoders.py`, `python/src/converter.py`, `python/tests/unit_tests.py` – Backport všetkých kritických auditovaných opráv kodekov:
+  - **Ultra HDR JPEG:** Jednoprechodový ISO 21496-1 Gain Map výpočet v NumPy s normovým `offset = 1/64`, skutočným peak headroomom fotky (`max(205, peak) / 203` namiesto stropu `49,26`), striktným `4:2:0` základom aj Gain Mapou (548 B Rec.2020 alternate ICC), bez dvojitého stratového enkódovania a bez duplicitného APP2 markera.
+  - **HEIC SDR & HDR-PQ:** Zapnuté `SAVE_NCLX_PROFILE = True`, `512×512` grid tiling (`GRID_TILE_SIZE = 512`), `full_range_flag = 0` pri 10-bit PQ a odstránenie konfliktného PNG ICC profilu pre spoľahlivý zápis `colr(nclx)` (`1/13/1` a `9/16/9`) bez BT.601 oranžového posunu.
+  - **AVIF HDR-PQ & GainMap:** Odstránený konfliktný PNG ICC pri 10-bit PQ AVIF (čistý CICP `9/16/9`) a opravený `auto_sdr` `--cicp-base` z `12/13/1` na `1/13/1`.
+- `csharp/scripts/{bootstrap-tools,use-tools-env,build-all}.ps1`, `.gitignore` – 100 % lokálny vývojársky toolchain v `.tools/` (`.NET 10 SDK 10.0.404`, prenosný `MSVC 14.44.35207` + `Windows 11 SDK 10.0.26100.0`, `CMake 4.5.1`, `Ninja 1.13.2`, `NASM 2.16.03`, `vcpkg 2026-11-30`, lokálna NuGet cache `.tools/nuget/`) bez globálnej inštalácie Visual Studia.
+- `csharp/native/` (`TrueHDRCore/`, `triplets/x64-windows-portable.cmake`, `vcpkg.json`, `vcpkg-overlays/{x265,libheif}/`) – Nová natívna `C++23` knižnica `TrueHDRCore.dll` kompilovaná priamo z oficiálnych C/C++ knižníc (`libpng 1.6.59`, `libjpeg-turbo 3.2.1`, `libultrahdr 2.0.2`, `libavif 1.4.2`/`aom 3.15.3`/`dav1d 1.5.5`, multi-bit-depth 8+10-bit AVX2 `x265 4.3`, `libheif 1.23.7` s `tmap` + čistým GPU HW-dekódovateľným HEVC `Main`/`Main 10` `profile_idc=1/2`, `libjxl 0.13.0` s ISO 21496-1 `jhgm` boxom, `OpenEXR 3.5.5` s HTJ2K, `lcms2 2.19.1`) bez FFmpeg a bez externých CLI nástrojov; striktné `4:2:0` pre všetky základné fotky aj 3-kanálové Gain Mapy a voliteľný prepínač Adobe `HDR-first` pre AVIF, HEIC `tmap` a JXL `jhgm`.
+- `csharp/src/TrueHDR.Core/`, `csharp/src/TrueHDRPhotoConverter/`, `csharp/tests/TrueHDR.Core.Tests/` – Nová headless `.NET 10` doménová vrstva (`[LibraryImport]` C ABI bridge, klasifikátor, renamer, pipeline, CLI) + Windows 11 **WinUI 3** (`Microsoft.WindowsAppSDK 2.7.0`, Mica backdrop) GUI aplikácia a 16 xUnit testov vrátane kompletného end-to-end native interop testu.
+- `AGENTS.md`, `README.md`, `docs/*.md` – Kompletná synchronizácia living dokumentácie (EN/SK/CZ), špecifikácie, tech stacku, plánu a výskumu.
+
+---
+
 ## [2026-11-23] — Premenovanie projektu na TrueHDR Photo Converter
 
 **Súbory zmenené:**

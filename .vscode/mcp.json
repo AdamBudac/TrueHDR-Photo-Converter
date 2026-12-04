@@ -6,6 +6,10 @@
 			"type": "http",
 			"url": "https://mcp.context7.com/mcp"
 		},
+		"microsoft-learn": {
+			"type": "http",
+			"url": "https://learn.microsoft.com/api/mcp"
+		},
 		"deepwiki": {
 			"type": "http",
 			"url": "https://mcp.deepwiki.com/mcp"
@@ -20,31 +24,12 @@
 				"stdio"
 			]
 		},
-		"pyside6": {
-			"type": "stdio",
-			"command": "uvx",
-			"args": [
-				"--from",
-				"git+https://github.com/com55/pyside6-mcp",
-				"pyside6-mcp"
-			]
-		},
 		"markitdown": {
 			"type": "stdio",
 			"command": "uvx",
 			"args": [
 				"markitdown-mcp"
 			]
-		},
-		"ffmpeg-skill": {
-			"type": "stdio",
-			"command": "python",
-			"args": [
-				"${userHome}/.agents/skills/ffmpeg-skill/mcp/server.py"
-			],
-			"env": {
-				"FFMPEG_SKILL_MCP_FULL": "1"
-			}
 		},
 		"serena": {
 			"type": "stdio",

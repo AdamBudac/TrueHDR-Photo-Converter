@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TrueHDR.Core/TrueHDR.Core.csproj" />
+    <Project Path="src/TrueHDRPhotoConverter/TrueHDRPhotoConverter.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrueHDR.Core.Tests/TrueHDR.Core.Tests.csproj" />
+  </Folder>
+</Solution>

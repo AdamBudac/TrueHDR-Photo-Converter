@@ -1,39 +1,55 @@
 # 🧰 Tech Stack, Libraries & Tooling (`TECH-STACK.md`)
 
-Pinned technical stack and tools for **TrueHDR Photo Converter**.
+Pinned technical stack and developer tooling for **TrueHDR Photo Converter (`v5.0.0`)**.
 
 ---
 
-## 1. Core Python Runtime & Packages
+## 1. Application, UI & Interop
 
 | Category | Component | Pinned Version | Purpose |
 |---|---|---|---|
-| **Runtime** | Python | **`3.13.17` (PINNED)** | Primary application runtime |
-| **GUI Framework** | `PySide6` | `6.12.0` | Modern Qt6 graphical user interface |
-| **Native Codecs & PNG** | `imagecodecs` | `2026.11.11` | Bundled `libpng 1.6.59` (8/16-bit PNG decode), `libjpeg-turbo 3.2.1`, `libavif 1.4.2` (`aom 3.15.3`), `libultrahdr 2.0.2` (JPEG SDR, AVIF SDR/HDR-PQ, Ultra HDR JPEG Gain Map) |
-| **Native HEIC** | `pillow-heif` | `1.8.1` | Bundled `libheif 1.23.6` + `x265 4.3` (8-bit SDR & 10-bit Rec.2020 PQ HEIC with full NCLX & ICC) |
-| **Native EXR** | `OpenEXR` | `3.5.5` | Native linear 16-bit half-float HDR EXR encoding (all 14 compressions + Rec.2020 `chromaticities` + `whiteLuminance`) |
-| **Arrays & ICC Metadata** | `numpy`, `Pillow` | `2.5.5`, `13.0.0` | PQ EOTF LUTs, pixel buffers, and PNG ICC profile extraction |
-| **Testing** | `pytest`, `pytest-qt` | `9.2.0`, `4.5.0` | Headless unit, pipeline, and Qt bot regression tests |
-| **Packaging** | `PyInstaller` | `6.22.3` | Windows `--onefile` EXE and portable `--onedir` ZIP builder |
+| **Runtime / SDK** | `.NET SDK` (`C#`) | **`10.0.404`** (local `.tools/dotnet/`) | Headless core (`TrueHDR.Core`), CLI runner, out-of-process worker host, and WinUI 3 desktop app |
+| **Desktop UI** | `Microsoft.WindowsAppSDK` (WinUI 3) | **`2.7.0`** | Windows 11 Fluent Design XAML UI with MicaAlt backdrop, unpackaged self-contained runtime |
+| **WinUI Build Tools** | `Microsoft.Windows.SDK.BuildTools` / `.MSIX` | `10.0.28000.3231` / `1.7.261201100` | XAML compiler & PRI resource packaging (`dotnet build` / `dotnet publish` without Visual Studio) |
+| **Native Interop** | Source-generated `[LibraryImport]` + C ABI | `net10.0-windows10.0.26100.0` | Zero-overhead managed-to-C++23 calls into `TrueHDRCore.dll` |
+| **Testing** | `xUnit` / `xunit.runner.visualstudio` | `2.9.3` / `3.0.2` | Unit, PNG metadata, cancellation, and full end-to-end native DLL interop suite |
 
 ---
 
-## 2. Bundled CLI Tools (`bin/`, embedded into Windows Release builds)
+## 2. Native C++23 Codec Engine (`native/TrueHDRCore` → `TrueHDRCore.dll`)
 
-JPEG, Ultra HDR JPEG, HEIC, AVIF (SDR & HDR-PQ), PNG decoding, and EXR run natively in Python with zero external binaries. Two minimal CLI tools are placed in `bin/` (gitignored) and automatically packaged into `dist/TrueHDRPhotoConverter.exe` and `dist/TrueHDRPhotoConverter.zip` by `tools/build_exe.py`:
+All codecs are compiled statically from official C/C++ sources using the project-local portable toolchain (`.tools/msvc` + `.tools/vcpkg` + `native/triplets/x64-windows-portable.cmake`, `/MD` CRT, pinned vcpkg baseline `794de0fc4752561d5a17c34f83195b3192e9764f`) — **zero Python, zero FFmpeg, zero external CLI binaries**:
 
-| Tool | Component / Project | Minimum Tested Version | Purpose |
+| Category | Library | Pinned Version | Notes / Purpose |
 |---|---|---|---|
-| **`avifgainmaputil.exe`** | libavif (standalone static) | `1.4.2` | ISO 21496-1 AVIF Gain Map (`_HDR-GM.avif`) |
-| **`cjxl.exe`** (+ DLLs) | libjxl | `0.13.0` | Maximum-compression JPEG XL (`--gaborish 1 --brotli_effort 11 --modular 0`) |
-
-*(Optional dev/inspection tools used for QA verification: `ffprobe` 9.1, `exrheader` 3.5.4, `ultrahdr_app`, `MediaInfo` 26.x.)*
+| **PNG I/O** | `libpng` | `1.6.59` | 8-bit & 16-bit PNG decoding/encoding + `iCCP`, `eXIf`, `iTXt` XMP pass-through |
+| **JPEG SDR** | `libjpeg-turbo` (`turbojpeg`) | `3.2.1` | Optimized `4:2:0` sRGB JPEG encoding/decoding with ICC/EXIF/XMP preservation |
+| **Ultra HDR JPEG** | `google/libultrahdr` (CMake FetchContent) | `2.0.2` | Single-pass ISO 21496-1 Gain Map packing (`4:2:0` base + `4:2:0` gain map, `offset = 1/64`, real peak headroom, zero duplicate APP2) |
+| **AVIF (SDR, PQ, GainMap)** | `libavif` + `aom` + `dav1d` | `1.4.2` / `3.15.3` / `1.5.5` | Multi-threaded 4×4 tiled 8-bit SDR (`1/13/1`), 10-bit PQ (`9/16/9`), and native in-memory ISO 21496-1 `tmap` Gain Map (SDR-first & HDR-first, strict `4:2:0`) |
+| **HEIC (SDR, PQ, GainMap)** | `libheif` (custom overlay) + `x265` (custom 8+10-bit AVX2 overlay) + `libde265` | `1.23.7` / `4.3` / `1.1.3` | 512×512 tiled grid, explicit `colr(nclx)`, pure GPU HW-decodable HEVC `Main` (`profile_idc=1`) & `Main 10` (`profile_idc=2`, limited range `full_range_flag=0`), plus ISO/IEC 23008-12 `tmap` + `altr` Gain Map (SDR-first & HDR-first) |
+| **JPEG XL (SDR, PQ, GainMap)** | `libjxl` | `0.13.0` | Multi-threaded VarDCT (`gaborish=1`, `effort=7`, `brotli_effort=11`), `RGB_D65_202_Rel_PeQ`, plus native ISO 21496-1 `jhgm` Gain Map box (SDR-first & HDR-first) |
+| **OpenEXR (HDR)** | `OpenEXR` + `openjph` + `Imath` | `3.5.5` / `0.32.0` / `3.2.3` | Linear 16-bit half-float Rec.2020 (`whiteLuminance=203.0`), all 14 compressions (default `lj2k` HTJ2K) |
+| **Color Management** | `lcms2` | `2.19.1` | Rec.2020 alternate ICC generation & color transforms |
 
 ---
 
-## 3. Recommended IDE Extensions (VS Code / Antigravity)
+## 3. Project-Local Portable Dev Toolchain (`.tools/`, gitignored)
 
-- `ms-python.python` – Python Language Server and Pylance
+Bootstrapped automatically by `scripts/bootstrap-tools.ps1` without installing Visual Studio globally:
+
+| Tool | Pinned / Installed Version | Location |
+|---|---|---|
+| Portable `MSVC` + `Windows 11 SDK` | `14.44.35207` (`cl.exe 19.44.35230`, C++23) + `10.0.26100.0` | `.tools/msvc/` |
+| `.NET 10 SDK` | `10.0.404` | `.tools/dotnet/` |
+| `CMake` / `Ninja` / `NASM` | `4.5.1` / `1.13.2` / `2.16.03` | `.tools/cmake/`, `.tools/ninja/`, `.tools/nasm/` |
+| `vcpkg` | `2026-11-30` | `.tools/vcpkg/` |
+| Same-drive NuGet Cache | Local `NUGET_PACKAGES` | `.tools/nuget/` (avoids WinUI `makepri.exe` cross-drive `PRI252`) |
+
+---
+
+## 4. Recommended IDE Extensions (VS Code / Antigravity)
+
+- `ms-dotnettools.csdevkit` – C# / `.NET 10` tooling
+- `ms-vscode.cpptools` & `ms-vscode.cmake-tools` – `C++23` & CMake IntelliSense
 - `ms-vscode.PowerShell` – PowerShell terminal integration
 - `Google.google-antigravity` – Antigravity IDE

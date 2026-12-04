@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrueHDR Photo Converter — Native Windows 11 SDR &amp; True HDR Batch Converter</title>
+  <meta name="description" content="Fast native Windows 11 desktop &amp; CLI automation tool (.NET 10 + WinUI 3 + C++23) for batch converting SDR &amp; True HDR PNG photos into JPEG, Ultra HDR, JPEG XL, HEIC, AVIF, and OpenEXR.">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Fixed Fluent Navigation (GPU-pinned, zero scroll jitter) -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <img src="./assets/favicon.svg" alt="TrueHDR Photo Converter logo">
+        <span>TrueHDR Photo Converter</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#codecs" data-i18n="nav_codecs">Codecs</a>
+        <a href="#naming" data-i18n="nav_naming">Naming</a>
+        <a href="#download" data-i18n="nav_download">Download</a>
+      </nav>
+
+      <div class="nav-controls">
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <button class="lang-btn" type="button" data-lang="en">EN</button>
+          <button class="lang-btn" type="button" data-lang="sk">SK</button>
+          <button class="lang-btn" type="button" data-lang="cs">CZ</button>
+        </div>
+
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle theme">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"></path>
+          </svg>
+        </button>
+
+        <a class="icon-btn" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-badge">
+          <span class="hero-badge-dot" aria-hidden="true"></span>
+          <span id="hero-version-badge">v5.0.0 · Windows 11 Native · .NET 10 + C++23</span>
+        </div>
+
+        <h1>
+          <span class="hero-line-gradient">True HDR &amp; SDR</span>
+          <span class="hero-line-solid" data-i18n="hero_title_2">Photo Batch Converter</span>
+        </h1>
+
+        <p class="hero-subtitle" data-i18n="hero_subtitle">
+          Fast native Windows 11 GUI and CLI automation tool that classifies, renames, and converts 8-bit sRGB and 16-bit Rec.2020 PQ PNG exports into JPEG, Ultra HDR, JPEG XL, HEIC, AVIF, and OpenEXR.
+        </p>
+
+        <div class="hero-actions">
+          <a id="hero-download-btn" class="btn btn-primary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/latest" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="hero-download-label" data-i18n="btn_download">Download v5.0.0 (Windows x64)</span>
+          </a>
+
+          <a class="btn btn-secondary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+            </svg>
+            <span data-i18n="btn_github">View on GitHub</span>
+          </a>
+        </div>
+
+        <div class="hero-meta">
+          <span data-i18n="meta_platform">Windows 11 / 10 (64-bit x64)</span>
+          <span>·</span>
+          <span id="meta-size">41.6 MB Portable ZIP</span>
+          <span>·</span>
+          <span data-i18n="meta_nondestructive">100% Non-Destructive</span>
+        </div>
+
+        <div class="hero-preview">
+          <div class="hero-preview-frame">
+            <img id="hero-preview-img" src="./assets/screenshot-en-dark.png" alt="TrueHDR Photo Converter Windows 11 interface" loading="eager">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker" data-i18n="feat_kicker">Highlights</span>
+          <h2 data-i18n="feat_title">Engineered for Color Accuracy &amp; Speed</h2>
+          <p data-i18n="feat_desc">Every encoder is compiled statically in native C++23 and cross-verified against official decoders for strict 4:2:0 subsampling, GPU hardware decoding, and ISO 21496-1 HDR Gain Map precision.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
+            <h3 data-i18n="f1_title">Real PNG HDR Metadata Detection</h3>
+            <p data-i18n="f1_desc">Reads PNG cICP (PQ/HLG), embedded ICC cicp tags, and cLLI/mDCV headers directly without decoding pixels — recognizing Lightroom exports and HDRFrame screenshots even without _HDR in filenames.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            </div>
+            <h3 data-i18n="f2_title">Full ISO 21496-1 Gain Maps (SF &amp; HF)</h3>
+            <p data-i18n="f2_desc">Native Gain Map encoding across JPEG, AVIF, HEIC (tmap), and JPEG XL (jhgm) with standard 1/64 offset, real peak headroom, and both mobile SDR-first and Adobe HDR-first directions simultaneously.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+            </div>
+            <h3 data-i18n="f3_title">GPU-Decodable HEIC &amp; Tiled AVIF</h3>
+            <p data-i18n="f3_desc">512×512 grid-tiled HEIC emitting pure Main / Main 10 profiles (never RExt) with explicit colr(nclx) for fast multi-threaded hardware decode, alongside 4×4 tiled 10-bit Rec.2020 PQ AVIF.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3 data-i18n="f4_title">Instant Safe Stop &amp; Non-Destructive</h3>
+            <p data-i18n="f4_desc">Original PNGs are never touched — all results go into output/. Native encoding runs in an isolated worker process so confirmed Stop aborts in under 50 ms and cleans unfinished temp files immediately.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+            </div>
+            <h3 data-i18n="f5_title">Authentic Windows 11 Fluent 2 UI</h3>
+            <p data-i18n="f5_desc">Compact 2×2 dashboard on MicaAlt backdrop with automatic DPI-aware window height, live EN/SK/CZ languages, Light/Dark themes, automatic folder watching, and hover mouse-wheel controls.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </div>
+            <h3 data-i18n="f6_title">Headless CLI &amp; Split Config</h3>
+            <p data-i18n="f6_desc">Script batch runs via --cli with identical codec quality and renaming rules. App preferences (settings_app.ini) and converter config (settings_data.cfg) stay cleanly separated.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Codec Matrix -->
+    <section id="codecs" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker" data-i18n="codecs_kicker">Native C++23 Engine</span>
+          <h2 data-i18n="codecs_title">Codec &amp; HDR Capability Matrix</h2>
+          <p data-i18n="codecs_desc">Compiled directly into TrueHDRCore.dll with strict 4:2:0 subsampling for JPEG, AVIF, and HEIC (native XYB for JPEG XL).</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="th_format">Format</th>
+                <th>SDR</th>
+                <th>HDR / PQ</th>
+                <th>GainMap (SF)</th>
+                <th>GainMap (HF)</th>
+                <th data-i18n="th_details">Key Technical Specs</th>
+                <th data-i18n="th_lib">Native Library</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>JPEG / Ultra HDR</td>
+                <td><span class="pill pill-yes">8-bit 4:2:0</span></td>
+                <td><span class="pill pill-no">—</span></td>
+                <td><span class="pill pill-yes">ISO 21496-1</span></td>
+                <td><span class="pill pill-no">—</span></td>
+                <td data-i18n="td_jpeg">Single-pass 4:2:0 base + 4:2:0 gain map, offset 1/64, true peak headroom, zero duplicate APP2</td>
+                <td>libjpeg-turbo 3.2.1<br>libultrahdr 2.0.2</td>
+              </tr>
+              <tr>
+                <td>AVIF</td>
+                <td><span class="pill pill-yes">8-bit 4:2:0</span></td>
+                <td><span class="pill pill-yes">10-bit PQ</span></td>
+                <td><span class="pill pill-yes">tmap 4:2:0</span></td>
+                <td><span class="pill pill-yes">tmap 4:2:0</span></td>
+                <td data-i18n="td_avif">4×4 tile grid, pure CICP 1/13/1 (SDR) &amp; 9/16/9 (PQ), in-RAM Gain Map</td>
+                <td>libavif 1.4.2<br>aom 3.15.3 · dav1d 1.5.5</td>
+              </tr>
+              <tr>
+                <td>HEIC</td>
+                <td><span class="pill pill-yes">Main 4:2:0</span></td>
+                <td><span class="pill pill-yes">Main 10 PQ</span></td>
+                <td><span class="pill pill-yes">ISO tmap</span></td>
+                <td><span class="pill pill-yes">ISO tmap</span></td>
+                <td data-i18n="td_heic">512×512 MT grid, explicit colr(nclx), limited-range 10-bit, GPU HW-decodable (no RExt)</td>
+                <td>libheif 1.23.7 (tmap)<br>x265 4.3 (8+10-bit AVX2)</td>
+              </tr>
+              <tr>
+                <td>JPEG XL</td>
+                <td><span class="pill pill-yes">VarDCT XYB</span></td>
+                <td><span class="pill pill-yes">Rec.2020 PQ</span></td>
+                <td><span class="pill pill-yes">jhgm box</span></td>
+                <td><span class="pill pill-yes">jhgm box</span></td>
+                <td data-i18n="td_jxl">Lossy VarDCT (gaborish=1, effort=7, brotli_effort=11) + native ISO 21496-1 jhgm box</td>
+                <td>libjxl 0.13.0</td>
+              </tr>
+              <tr>
+                <td>OpenEXR</td>
+                <td><span class="pill pill-no" data-i18n="pill_hdr_only">HDR only</span></td>
+                <td><span class="pill pill-yes">16f Linear</span></td>
+                <td><span class="pill pill-no">—</span></td>
+                <td><span class="pill pill-no">—</span></td>
+                <td data-i18n="td_exr">Linear half-float Rec.2020 (whiteLuminance=203.0), all 14 compressions (default LJ2K HTJ2K)</td>
+                <td>OpenEXR 3.5.5<br>OpenJPH 0.32.0 · Imath</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Output Naming -->
+    <section id="naming" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker" data-i18n="naming_kicker">Zero Collisions</span>
+          <h2 data-i18n="naming_title">Canonical Output Naming &amp; Suffixes</h2>
+          <p data-i18n="naming_desc">All modes (SDR, HDR/PQ, SDR-First Gain Map, HDR-First Gain Map, and OpenEXR) can run simultaneously on the same photo batch without overwriting each other.</p>
+        </div>
+
+        <div class="suffix-list">
+          <div class="suffix-item">
+            <span data-i18n="suf_sdr">SDR Color (JPEG, JXL, HEIC, AVIF)</span>
+            <code>Image 1.jpg</code>
+          </div>
+          <div class="suffix-item">
+            <span data-i18n="suf_sdr_bw">SDR Black &amp; White</span>
+            <code>Image 1_BW.avif</code>
+          </div>
+          <div class="suffix-item">
+            <span data-i18n="suf_pq">HDR / PQ (JXL, HEIC, AVIF)</span>
+            <code>Image 1_HDR-PQ.heic</code>
+          </div>
+          <div class="suffix-item">
+            <span data-i18n="suf_gmsf">HDR / GainMap SDR First (JPEG, JXL, HEIC, AVIF)</span>
+            <code>Image 1_HDR-GM-SF.jxl</code>
+          </div>
+          <div class="suffix-item">
+            <span data-i18n="suf_gmhf">HDR / GainMap HDR First (JXL, HEIC, AVIF)</span>
+            <code>Image 1_HDR-GM-HF.avif</code>
+          </div>
+          <div class="suffix-item">
+            <span data-i18n="suf_exr">Linear HDR OpenEXR (independent)</span>
+            <code>Image 1_HDR.exr</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download CTA -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="cta-card">
+          <div>
+            <h2 data-i18n="cta_title">Ready to Convert Your HDR Library?</h2>
+            <p data-i18n="cta_desc">Download the self-contained Windows 11 / 10 (64-bit x64) portable ZIP. Extract anywhere and launch TrueHDRPhotoConverter.exe — no .NET runtime or external tools required.</p>
+          </div>
+          <div class="cta-actions">
+            <a id="cta-download-btn" class="btn btn-primary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/latest" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span id="cta-download-label" data-i18n="btn_download_zip">Download Portable ZIP</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="btn_all_releases">All Releases</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>© 2026 Adam Budáč · TrueHDR Photo Converter</div>
+      <div class="footer-links">
+        <a href="https://github.com/AdamBudac/TrueHDR-Photo-Converter" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer_releases">Releases</a>
+        <a href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/blob/main/docs/README-USER.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_docs">User Guide</a>
+        <a href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/blob/main/docs/SPEC.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_spec">Specification</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

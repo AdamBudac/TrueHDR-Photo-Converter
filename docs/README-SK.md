@@ -2,59 +2,50 @@
 
 [English](../README.md) | **Slovenčina** | [Čeština](./README-CZ.md)
 
-Výkonná desktopová (PySide6 GUI) a CLI automatizačná aplikácia pre Windows na konverziu, premenovanie a triedenie SDR (8-bit sRGB) a True HDR (16-bit Rec.2020 PQ) fotografií (PNG, EXR, HDR JPEG) do moderných formátov: **JPEG**, **Ultra HDR JPEG (Gain Map)**, **JPEG XL (JXL)**, **HEIC**, **AVIF (PQ & Gain Map)** a **OpenEXR (HDR)**.
+**Web:** [adambudac.github.io/truehdr-photo-converter](https://adambudac.github.io/truehdr-photo-converter/)
+
+Výkonná natívna **Windows 11** desktopová (GUI) a CLI automatizačná aplikácia (**`v5.0.0`**) na rozpoznanie, premenovanie a konverziu SDR (8-bit sRGB) a True HDR (16-bit Rec.2020 PQ) PNG fotografií do moderných formátov: **JPEG**, **Ultra HDR JPEG (Gain Map)**, **JPEG XL (PQ & `jhgm` Gain Map)**, **HEIC (PQ & `tmap` Gain Map)**, **AVIF (PQ & Gain Map)** a **OpenEXR (HDR)**.
+
+Postavená natívne na **`.NET 10` (`C#`) + WinUI 3** (`Microsoft.WindowsAppSDK 2.7.0`, Windows 11 Fluent Design / Mica pozadie) a vlastnej **`C++23` statickej kodekovej knižnici (`TrueHDRCore.dll`)** skompilovanej priamo z oficiálnych C/C++ knižníc (`libpng`, `libjpeg-turbo`, `libultrahdr`, `libavif`, `libheif`, `x265` 8+10-bit AVX2, `libjxl`, `OpenEXR`, `lcms2`) — **bez Pythonu, bez FFmpeg a bez externých CLI nástrojov**.
 
 ---
 
 ## Hlavné funkcie
 
-- **Oddelené spracovanie `SDR`, `HDR/PQ` a `HDR/GainMap`:** Samostatné prepínače v sekcii **SDR/HDR processing** s nedeštruktívnym spracovaním do podpriečinka `output/`.
-- **Moderná sada kodekov (natívny Python + pribalené `cjxl` a `avifgainmaputil`):**
-  - **JPEG & Ultra HDR JPEG (`_HDR-GM.jpg`):** 8-bit 4:2:0 sRGB cez `imagecodecs` (`libjpeg-turbo 3.2.1`) a ISO 21496-1 Rec.2020 PQ Ultra HDR Gain Map (`libultrahdr 2.0.2`, 4:2:0 základ so zachovaným ICC; párový SDR+HDR PNG aj HDR-only auto-SDR fallback).
-  - **JPEG XL (`_HDR-PQ.jxl`):** Stratové VarDCT (`--modular 0 --gaborish 1 --brotli_effort 11`) cez pribalený `cjxl` (`libjxl 0.13.0`) s Rec.2020 PQ signalizáciou (exportuje sa raz pri zapnutom aspoň jednom HDR režime).
-  - **HEIC (`_HDR-PQ.heic`):** 8-bit SDR a 10-bit 4:2:0 Rec.2020 SMPTE ST 2084 PQ cez `pillow-heif` (`libheif 1.23.6` + `x265 4.3`) so zachovaným ICC (exportuje sa raz pri zapnutom aspoň jednom HDR režime).
-  - **AVIF (`_HDR-PQ.avif` & `_HDR-GM.avif`):** Viacvláknový 8-bit BT.709 sRGB a 10-bit 4:2:0 Rec.2020 PQ cez `imagecodecs` (`libavif 1.4.2` / `aom 3.15.3`) + ISO 21496-1 AVIF Gain Map cez pribalený `avifgainmaputil`.
-  - **EXR (HDR only, `_HDR.exr`):** Natívny Python `OpenEXR 3.5.5` lineárny 16-bit half-float enkóder (Rec.2020 `chromaticities`, `whiteLuminance = 203.0`) so všetkými 14 kompresiami (predvolená `LJ2K`), spúšťa sa nezávisle od `HDR/PQ` a `HDR/GainMap`.
+- **Detekcia HDR zo skutočných PNG metadát + nedeštruktívne spracovanie:**
+  - Automaticky rozlišuje SDR a HDR PNG súbory **najskôr zo skutočných PNG farebných metadát** (`cICP` PQ/HLG, vnorený ICC `cicp`/PQ/HLG profil, `cLLI`/`mDCV` — funguje aj pre HDR screenshoty z HDRFrame bez `_HDR` v názve), pri absencii metadát použije fallback podľa prípony `_HDR` v názve a zachováva triedenie na farebné / čiernobiele (`_BW`).
+  - 100 % nedeštruktívne spracovanie do podpriečinka `output/` — originálne PNG súbory sa nikdy nemenia.
+- **Kompaktné Windows 11 rozhranie (2×2 dashboard):**
+  - Prehľadné 2×2 rozloženie (**Nastavenia** | **Názov**, **Kodeky a kvalita** | **SDR/HDR výstup**) a sekcia **Spracovanie** s jedným dynamickým tlačidlom (modré **Spracovať obrázky** → červené **Zastaviť** s potvrdením Áno/Nie, okamžité prerušenie worker procesu `< 50 ms` a zmazanie nedokončených temp súborov).
+  - Duálny živý priebeh (`[x/y | a/b] Spracovávam HDR: zdroj.png | výstup.ext`), automatický `FileSystemWatcher` + tlačidlo Obnoviť, automatické prispôsobenie výšky okna podľa obsahu s podporou DPI (`1280×720` minimum, maximalizácia pod 1080p), úprava hodnôt kolieskom myši pri hoveri a bočná ikonová lišta v štýle Wintoys.
+  - Okamžité prepínanie svetlej/tmavej/systémovej témy aj jazykov **SK / CZ / EN** bez reštartu a oddelená konfigurácia `settings_app.ini` + `settings_data.cfg`.
+- **Kompletná natívna C++23 sada kodekov (`TrueHDRCore.dll`, striktné `4:2:0`):**
+  - **JPEG & Ultra HDR JPEG (`_HDR-GM-SF.jpg`):** 8-bit `4:2:0` sRGB (`libjpeg-turbo 3.2.1`) a jednoprechodový ISO 21496-1 Rec.2020 Ultra HDR (`libultrahdr 2.0.2`) so skutočným peak headroomom fotky, normovým `offset = 1/64`, striktným `4:2:0` základom aj Gain Mapou a bez duplicitných APP2 markerov.
+  - **AVIF (`_HDR-PQ.avif`, `_HDR-GM-SF.avif`, `_HDR-GM-HF.avif`):** Viacvláknový `libavif 1.4.2` (`aom 3.15.3` / `dav1d 1.5.5`), 4×4 dlaždice, čistý CICP `9/16/9` pri PQ a natívny ISO 21496-1 `tmap` Gain Map priamo v RAM (`4:2:0`, SDR-first aj Adobe HDR-first).
+  - **HEIC (`_HDR-PQ.heic`, `_HDR-GM-SF.heic`, `_HDR-GM-HF.heic`):** Upravený `libheif 1.23.7` + multi-bit-depth `x265 4.3` (8+10-bit AVX2) s **512×512 grid dlaždicami** (kompatibilné s MT dekódovaním), explicitným `colr(nclx)` (`1/13/1` SDR, `9/16/9` limited-range PQ), čistým GPU HW-dekódovateľným **HEVC `Main` (`profile_idc=1`)** a **`Main 10` (`profile_idc=2`, bez RExt)**, plus natívny ISO/IEC 23008-12 **`tmap` + `altr` Gain Map** (`SDR-first` aj `HDR-first`).
+  - **JPEG XL (`_HDR-PQ.jxl`, `_HDR-GM-SF.jxl`, `_HDR-GM-HF.jxl`):** Stratové VarDCT (`gaborish=1`, `effort=7`, `brotli_effort=11`) cez `libjxl 0.13.0` (`RGB_D65_202_Rel_PeQ`) + natívny ISO 21496-1 **`jhgm` Gain Map box** (`SDR-first` aj `HDR-first`).
+  - **EXR (len HDR, `_HDR.exr`):** Natívny `OpenEXR 3.5.5` lineárny 16-bit half-float enkóder (Rec.2020 `chromaticities`, `whiteLuminance = 203.0`), všetkých 14 kompresií (predvolená `LJ2K`), nezávislý od `HDR/PQ` a `HDR/GainMap`.
 - **Prehľadná schéma prípon a premenovania:**
   - SDR farebný: bez prípony · SDR čiernobiely: `_BW`
-  - HDR/PQ: `_HDR-PQ` / `_BW_HDR-PQ` · HDR/GainMap: `_HDR-GM` / `_BW_HDR-GM` · HDR EXR/zdroj: `_HDR` / `_BW_HDR`
-  - Prefix, automatická medzera (`Add space`), počiatočné počítadlo, auto/manuálny zerofill (1–99 číslic) a bezpečné `_DuplicateXX`.
-- **Odolné spracovanie a logovanie:** Automatický opakovaný pokus (max. 2 pokusy na krok), izolácia zlyhania medzi kodekmi, modálny súhrn po dobehnutí a logy (`logging.log`, `rename.log`, `errors.log`).
+  - HDR/PQ: `_HDR-PQ` / `_BW_HDR-PQ` · HDR/GainMap (SDR First): `_HDR-GM-SF` / `_BW_HDR-GM-SF` · HDR/GainMap (HDR First): `_HDR-GM-HF` / `_BW_HDR-GM-HF` · HDR EXR/zdroj: `_HDR` / `_BW_HDR`
+  - Prefix, automatická medzera (`Pridať medzeru`), 64-bit počítadlo (`0`–`999 999 999 999`), auto/manuálne doplnenie núl (`1`–`99` číslic) a jednoriadkový náhľad.
 
 ---
 
-## Stiahnutie a rýchly štart
+## Rýchly štart
 
-### Možnosť A — Hotové balíky pre Windows (bez inštalácie Pythonu)
-
-Stiahnite si z **GitHub Releases** jednu z dvoch verzií:
-1. **`TrueHDRPhotoConverter.exe` (jeden súbor / onefile):** Jediný spustiteľný EXE (~88 MiB) so všetkým vnútri; nastavenia sa ukladajú do `%APPDATA%\TrueHDRPhotoConverter\`.
-2. **`TrueHDRPhotoConverter.zip` (prenosná verzia / portable onedir):** Rozbaľte `TrueHDRPhotoConverter/` kamkoľvek a spustite `TrueHDRPhotoConverter.exe` — okamžitý štart (`<1 s`), viditeľný `bin/` a automatický prenosný režim (`data/settings.json` + `data/logs/`).
-
-### Možnosť B — Spustenie zo zdrojových kódov (Python)
-
-1. Nainštalujte [Python 3.13.17](https://www.python.org/)
-2. Nainštalujte závislosti:
+Nie je potrebná globálna inštalácia Visual Studia ani .NET SDK — všetky vývojárske nástroje sa stiahnu lokálne do `.tools/`:
 
 ```powershell
-pip install -r requirements.txt
-```
+# 1. Jednorazové stiahnutie lokálneho toolchainu (.NET 10, prenosné MSVC 14.44 + Win11 SDK, CMake, Ninja, NASM, vcpkg)
+pwsh -File .\scripts\bootstrap-tools.ps1
 
-3. *(Pre JXL a AVIF GainMap pri behu zo zdrojákov)* Umiestnite `cjxl.exe` (+ DLL) a `avifgainmaputil.exe` do priečinka `bin/` (alebo do systémového `PATH`).
-4. Spustenie aplikácie a testov:
+# 2. Build C++23 TrueHDRCore.dll, WinUI 3 aplikácie, testy a export prenosnej verzie do dist/
+pwsh -File .\scripts\build-all.ps1 -Publish
 
-```powershell
-# Grafické rozhranie (PySide6)
-python src/main.py
-
-# Príkazový riadok (CLI)
-python src/main.py --cli --input ./photos --prefix "Foto" --quality-jpeg 95 --overwrite
-
-# Automatizované testy
-python -m pytest -v
-
-# Zostavenie oboch Windows release balíkov (onefile EXE + portable ZIP)
-python tools/build_exe.py
+# 3. Spustenie WinUI 3 GUI alebo CLI
+.\dist\TrueHDRPhotoConverter\TrueHDRPhotoConverter.exe
+.\dist\TrueHDRPhotoConverter\TrueHDRPhotoConverter.exe --cli --input ./photos --overwrite
 ```
 
 ---
