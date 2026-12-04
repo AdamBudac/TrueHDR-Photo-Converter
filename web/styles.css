@@ -267,6 +267,7 @@ a:hover {
 .hero-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
@@ -276,6 +277,12 @@ a:hover {
   font-size: 0.84rem;
   font-weight: 600;
   margin-bottom: 20px;
+}
+
+.hero-badge-ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 [data-theme="light"] .hero-badge {
@@ -678,6 +685,7 @@ tbody td:first-child {
   color: var(--text-primary);
   font-weight: 600;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .pill {
@@ -799,6 +807,13 @@ tbody td:first-child {
 }
 
 /* Responsive */
+@media (max-width: 1080px) {
+  .cta-actions {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 920px) {
   .grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -809,6 +824,20 @@ tbody td:first-child {
 }
 
 @media (max-width: 640px) {
+  .brand span {
+    display: none;
+  }
+  .hero-badge {
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 20px;
+    border-radius: 16px;
+    text-align: center;
+    line-height: 1.35;
+  }
+  .hero-badge-sep {
+    display: none;
+  }
   .grid-3,
   .suffix-list {
     grid-template-columns: 1fr;

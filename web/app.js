@@ -68,8 +68,7 @@
       btn_all_releases: "All Releases",
       footer_releases: "Releases",
       footer_docs: "User Guide",
-      footer_spec: "Specification",
-      badge_text: "v{ver} · Windows 11 Native · .NET 10 + C++23",
+      badge_native: "Windows 11 Native",
     },
     sk: {
       nav_features: "Funkcie",
@@ -139,8 +138,7 @@
       btn_all_releases: "Všetky vydania",
       footer_releases: "Vydania",
       footer_docs: "Používateľská príručka",
-      footer_spec: "Špecifikácia",
-      badge_text: "v{ver} · Natívne pre Windows 11 · .NET 10 + C++23",
+      badge_native: "Natívne pre Windows 11",
     },
     cs: {
       nav_features: "Funkce",
@@ -210,8 +208,7 @@
       btn_all_releases: "Všechna vydání",
       footer_releases: "Vydání",
       footer_docs: "Uživatelská příručka",
-      footer_spec: "Specifikace",
-      badge_text: "v{ver} · Nativně pro Windows 11 · .NET 10 + C++23",
+      badge_native: "Nativně pro Windows 11",
     },
   };
 
@@ -312,8 +309,8 @@
       }
     });
 
-    const badge = document.getElementById("hero-version-badge");
-    if (badge) badge.textContent = formatTemplate(dict.badge_text);
+    const badgeVer = document.getElementById("hero-badge-ver-text");
+    if (badgeVer) badgeVer.textContent = `v${releaseMeta.version}`;
 
     const metaSize = document.getElementById("meta-size");
     if (metaSize) metaSize.textContent = formatTemplate(dict.meta_size);
