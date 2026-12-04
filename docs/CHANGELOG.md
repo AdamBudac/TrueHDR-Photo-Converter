@@ -33,7 +33,7 @@ Formát vychádza z [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) a p
 - `src/TrueHDRPhotoConverter/{MainWindow.xaml,MainWindow.xaml.cs,Services/LocalizationService.cs,Views/SummaryDialog.cs}` –
   - ✅ Kompaktný 2×2 dashboard (`Nastavenia | Názov`, `Kodeky a kvalita | SDR/HDR výstup`) bez nadpisov 2. úrovne a jedno dynamické tlačidlo v sekcii `Spracovanie` (modré `Spracovať obrázky` → červené `Zastaviť` s Áno/Nie potvrdením rovnakej farby tlačidiel).
   - ✅ Automatické DPI-aware prispôsobenie výšky okna podľa obsahu hlavnej karty na obrazovkách `≥ 1080p` (`~824 px` pri 100 % mierke) a automatická maximalizácia pod `1080p` (minimum `1280×720`).
-  - ✅ Opravené zaoblenie aj uzamknutá šírka `SummaryDialog` (bez zúženia tlačidla `Otvoriť výstup` pri kliknutí), odstránená ikonka z title baru, doplnený odkaz `Web` (`https://adambudac.github.io/truehdr-photo-converter/`) a `GitHub` zarovnaný na `220 px` stĺpec v `O aplikácii`.
+  - ✅ Opravené zaoblenie aj uzamknutá šírka `SummaryDialog` (bez zúženia tlačidla `Otvoriť výstup` pri kliknutí), odstránená ikonka z title baru, doplnený odkaz `Web` (`https://adambudac.github.io/TrueHDR-Photo-Converter/`) a `GitHub` zarovnaný na `220 px` stĺpec v `O aplikácii`.
 - `README.md`, `docs/{README-SK,README-CZ,README-USER,README-USER-SK,README-USER-CZ,README-DEVELOPER,README-AI-AGENT,SPEC,TECH-STACK,IMPLEMENTATION_PLAN,RESEARCH,CHANGELOG}.md` – Kompletná aktualizácia celej dokumentácie na `v5.0.0` (bez zásahu do súkromného `docs/TODO.md`).
 
 **Postup overenia:**

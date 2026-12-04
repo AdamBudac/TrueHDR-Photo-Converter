@@ -2,7 +2,7 @@
 
 **English** | [Slovenčina](./docs/README-SK.md) | [Čeština](./docs/README-CZ.md)
 
-**Website:** [adambudac.github.io/truehdr-photo-converter](https://adambudac.github.io/truehdr-photo-converter/)
+**Website:** [adambudac.github.io/TrueHDR-Photo-Converter](https://adambudac.github.io/TrueHDR-Photo-Converter/)
 
 High-performance native **Windows 11** desktop GUI and headless CLI automation tool (**`v5.0.0`**) for classifying, renaming, and converting SDR (8-bit sRGB) and True HDR (16-bit Rec.2020 PQ) PNG photographic exports into modern next-generation formats: **JPEG**, **Ultra HDR JPEG (Gain Map)**, **JPEG XL (PQ & `jhgm` Gain Map)**, **HEIC (PQ & `tmap` Gain Map)**, **AVIF (PQ & Gain Map)**, and **OpenEXR (HDR)**.
 
