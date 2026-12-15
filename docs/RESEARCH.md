@@ -64,9 +64,30 @@ Zdroje, technické overenia a kľúčové rozhodnutia projektu **TrueHDR Photo C
   - Analýza 17 reálnych HDR screenshotov z `HDRFrame` potvrdila prítomnosť štandardných PNG 3rd Edition hlavičiek pred `IDAT`: `IHDR` 16-bit RGB, `cICP` (`primaries=9`, `transfer=16` PQ, `matrix=0`, `full_range=1`), `cLLI` (reálne `maxCLL`/`maxFALL`) a `iCCP` (`RGB_D65_202_Rel_PeQ`), bez `_HDR` v názve súboru.
   - Nový `PngMetadataInspector` číta len PNG hlavičky pred `IDAT` (priorita: `cICP` → ICC `cicp` tag → `cLLI`/`mDCV` → názov `iCCP` → `sRGB` → fallback `_HDR` v názve), čím spoľahlivo deteguje HDR fotky z Lightroomu aj screenshoty z HDRFrame pri zachovaní `_BW` triedenia.
 
-## 7. Zdroje a špecifikácie
+## 7. `jpegli` vs. `libjpeg-turbo`, adaptívne Gain Mapy, hybridný `clang-cl` SIMD a rozhodnutie k Ultra HDR XMP (`2026-12-14` – `2026-12-15`)
 
+- **Porovnanie `jpegli 0.12` vs. `libjpeg-turbo 3.2.1` (8-bit `4:2:0` sRGB `SOF0` Baseline + optimalizovaný Huffman):**
+  - Vizuálny aj metrický test na 24 Mpx SDR fotkách (`Q = 90 / 95 / 98 / 99`) potvrdil, že `jpegli` je porovnateľne rýchly (`~0–25 %`) a prináša o **22–31 % menšie súbory**, no jeho psychovizuálna adaptívna kvantizácia (`zero-bias`) spôsobuje na hladkých prechodoch (obloha, lesklý lak, štúdiové pozadia) viditeľnejší banding než `libjpeg-turbo`.
+  - **Rozhodnutie:** `libjpeg-turbo` ostáva predvoleným enkodérom; `jpegli` bol zapojený ako samostatný `vcpkg` overlay (`google/jpegli`, exportujúci `jpegli_*` API s rovnakým `JPEG_LIB_VERSION=62` ABI bez kolízie symbolov) ako voliteľná položka v GUI/CLI/konfigu pre oba režimy (SDR JPEG aj Ultra HDR JPEG).
+- **Adaptívne 1/2 Gain Mapy (`Q < 100`) a plné `1:1` pri `Q = 100`:**
+  - Pri plnom rozlíšení `6000×4000` a `Q = 99` zaberala samotná 3-kanálová Gain Mapa v Ultra HDR JPEG až `8,85 MB` z `14,66 MB`, pretože logaritmus v tmavých tieňoch zosilňoval senzorový mikrošum.
+  - Lineárnym zmenšením na `1/2` (`ceil(W/2) × ceil(H/2)`, preskočené pre `min(W, H) < 128` kvôli 1 % tolerancii pomeru strán v `libultrahdr`) cez `float32 log2` 2×2 box priemerovanie pred `min/max` + monotónnou krivkou `compute_gain_map_quality(Q)` (`[80..99]→Q−10`, `[75..79]→70`, `[15..74]→Q−5`, `[10..14]→10`, `[0..9]→Q`) klesla Gain Mapa v 24 Mpx `Q=99` teste na **`0,38 MB`** (**23,3× menšia**, celkovo `6,19 MB` namiesto `14,66 MB`) pri zachovaní plného `1:1` + `Q_gm = 100` pri `Q = 100`.
+  - V JXL bolo označenie kodestreamu Gain Mapy prepnuté z `LINEAR` na `JXL_TRANSFER_FUNCTION_SRGB` pre rovnomerné XYB rozloženie presnosti.
+- **Normalizácia vstupných PNG a čisté SDR AVIF `colr(nclx)`:**
+  - `png_io.cpp` rieši 0 % režijný fast-path pre sRGB a Rec.2020 PQ; nekanonické SDR PNG (`Display P3`, `Adobe RGB`, `ProPhoto`) konvertuje 16-bitovo cez `lcms2` do sRGB a HDR PNG (`BT.2100 HLG`, `Display P3 PQ`, `BT.709 PQ`) prevádza analyticky vo float32 priamo do 16-bit Rec.2020 PQ (bez orezania jasov v `lcms2` PCS).
+  - SDR AVIF emituje výhradne čisté CICP `colr(nclx) = 1/13/1` full range bez nadbytočného `colr(prof)` ICC, zjednotene s ostatnými formátmi.
+- **Hybridný lokálny `LLVM/clang-cl 23.1.7` + `MSVC 14.44` a dynamický runtime SIMD dispatch:**
+  - Pre `highway`, `libjxl`, `jpegli`, `aom`, `openjph`, `imath`, `libpng`, `libultrahdr` a `TrueHDRCore.dll` sa používa prenosný `.tools/llvm/` (`clang-cl 23.1.7` + `lld-link`, `-Xclang -O3`); pre NASM/Meson porty (`x265`, `dav1d`, `libjpeg-turbo`, `libheif`, `libavif`, `lcms`) a `openexr` (ne-atribútované MSVC intrinziky v `OpenEXRCore/internal_zip.c`) ostáva `.tools/msvc/` (`MSVC 14.44`).
+  - `dumpbin /SYMBOLS` potvrdil odomknutie plného runtime dynamického dispatchu **`SSE2 / SSE4 / AVX2 / AVX3_DL / AVX3_ZEN4 / AVX3_SPR / AVX10_2`** v `jxl.lib`, `jpegli.lib` a `hwy.lib` pri **`0`** statických prepínačoch `/arch:AVX512` / `/arch:AVX10` / `-march=` / `-mapxf` (plná kompatibilita aj s AVX2 a staršími CPU).
+- **Rozhodnutie k Ultra HDR JPEG XMP a legacy `hdrgm:` (Možnosť 0):**
+  - `libultrahdr 2.0.2` (Scenario 4) zámerne zapisuje iba moderný štandard **ISO 21496-1 `APP2` + CIPA DC-007 `MPF`** (`UHDR_WRITE_ISO=ON`, `UHDR_WRITE_XMP=OFF`) a v primárnom JPEG nekopíruje `APP1 XMP`.
+  - Analýza podpory v roku 2026 potvrdila, že čistý ISO 21496-1 natívne dekódujú Chrome/Edge, Apple Safari/Fotky (iOS 18+, macOS 15+), Android 15/16+, Adobe Lightroom/ACR aj Google Photos. Legacy `hdrgm:` 1.0 navyše nepodporuje `use_base_color_space` (Rec.2020) a Android 14 parser nečíta 3-kanálové `<rdf:Seq>`. Používateľ schválil **Možnosť 0** — ponechať referenčný `libultrahdr 2.0.2` muxer bez zásahov a bez krehkého binárneho/XML patchovania.
+
+## 8. Zdroje a špecifikácie
+
+- [LLVM / clang-cl](https://github.com/llvm/llvm-project) v23.1.7 (`x86_64-pc-windows-msvc`, `lld-link`)
 - [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) v3.2.1
+- [google/jpegli](https://github.com/google/jpegli) v0.12 (custom vcpkg overlay)
 - [libjxl](https://github.com/libjxl/libjxl) v0.13.0
 - [libheif](https://github.com/strukturag/libheif) v1.23.7 (custom overlay)
 - [x265](https://bitbucket.org/multicoreware/x265_git) v4.3 (multi-bit-depth 8+10-bit AVX2 overlay)

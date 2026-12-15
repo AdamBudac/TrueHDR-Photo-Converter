@@ -70,3 +70,23 @@ Stav: **dokončené a overené**
 - [x] Vyčistenie Python/PySide6/FFmpeg položiek z MCP konfigurácií (`.vscode/mcp.json`, `.agents/plugins/project-mcp/mcp_config.json`), pravidiel (`.agents/rules/`, `.github/instructions/`), `.gitignore`, `AGENTS.md` a celej dokumentácie (EN/SK/CZ)
 - [x] Hlavičková detekcia PNG HDR metadát (`PngMetadataInspector`: `cICP` PQ/HLG, ICC `cicp`, `cLLI`/`mDCV`, `iCCP`, `sRGB`) s fallbackom na `_HDR` v názve pri zachovaní triedenia Color / B&W (`_BW`)
 - [x] UX vylepšenia `v5.0.0`: kompaktný 2×2 dashboard (`Nastavenia | Názov`, `Kodeky a kvalita | SDR/HDR výstup`), jedno dynamické tlačidlo v `Spracovanie` (modré `Spracovať obrázky` → červené `Zastaviť` s Áno/Nie potvrdením), oprava UTF-8 BOM v IPC workeri (0 falošných 2. pokusov), duálny lokalizovaný priebeh `[x/y | a/b] Spracovávam ...: zdroj.png | výstup.ext`, počítadlo do `999 999 999 999`, automatická DPI-aware výška okna (maximalizácia pod 1080p), `SummaryDialog` s uzamknutou šírkou a zaoblenými tlačidlami, čistý title bar bez ikonky a zarovnaná sekcia About s odkazom `Web` (`https://adambudac.github.io/truehdr-photo-converter/`) + `GitHub`
+
+---
+
+## Etapa 6 – Verzia `5.1.0` (`TrueHDRCore 1.1.0`): Voliteľný `jpegli`, adaptívne 1/2 Gain Mapy, normalizácia vstupných PNG, prípona `_SDR`, hybridný `clang-cl 23.1.7` + `MSVC 14.44` a web (`2026-12-14` – `2026-12-15`)
+
+Stav: **dokončené a overené**
+
+- [x] Vlastný `vcpkg` overlay pre samostatný `google/jpegli` (`0.12`) popri `libjpeg-turbo 3.2.1` (nulová kolízia symbolov, `SOF0` 8-bit `4:2:0` Baseline + optimalizovaný Huffman), voľba enkodéra v GUI, CLI (`--jpeg-encoder`) aj `settings_data.cfg` (predvolený `libjpeg-turbo`)
+- [x] Adaptívne 3-kanálové ISO 21496-1 Gain Mapy naprieč JPEG, AVIF, HEIC (`tmap`) aj JXL (`jhgm`): pri `Q < 100` (a `min(W, H) >= 128`) lineárne zmenšenie na `1/2` cez float32 `log2` 2×2 box priemerovanie + monotónna krivka `compute_gain_map_quality(Q)`; pri `Q = 100` plné `1:1` rozlíšenie a `Q_gm = 100` (bezstratový Modular v JXL); JXL Gain Map označená ako `JXL_TRANSFER_FUNCTION_SRGB`
+- [x] Automatická normalizácia vstupného farebného priestoru PNG (`png_io.cpp` + `color_math.hpp` + logovanie v `BatchProcessor`): 0 % režijný fast-path na sRGB / Rec.2020 PQ; `Display P3` / `Adobe RGB` / `ProPhoto` SDR → sRGB cez 16-bit `lcms2`; `BT.2100 HLG` / `Display P3 PQ` / `BT.709 PQ` HDR → analyticky do 16-bit `Rec.2020 PQ`
+- [x] Čistý SDR AVIF `colr(nclx) = 1/13/1` full range bez redundantného `colr(prof)` ICC profilu
+- [x] Voliteľná prípona `_SDR` (`SdrSuffixEnabled`, predvolene `false`): inline checkbox vedľa `SDR`, `settings_data.cfg`, CLI `--sdr-suffix`/`--no-sdr-suffix`, rozpoznávanie `_SDR`/`_BW_SDR` vstupov a čistý základný náhľad názvu bez `_SDR`/`_HDR`
+- [x] Hybridný lokálny toolchain `.tools/llvm/` (`LLVM/clang-cl 23.1.7` + `lld-link`) + `.tools/msvc/` (`MSVC 14.44`) s overeným čisto dynamickým runtime SIMD dispatchom (`SSE2/SSE4/AVX2/AVX3_DL/AVX3_ZEN4/AVX3_SPR/AVX10_2`, `0` statických AVX-512/AVX10 príznakov)
+- [x] Ultra HDR JPEG muxovanie ponechané na referenčnom `libultrahdr 2.0.2` (Možnosť 0 — čistý ISO 21496-1 `APP2` + `MPF`, bez legacy `hdrgm:` XMP)
+- [x] Zvýšenie verzie na **`5.1.0`**, synchronizácia kompletnej dokumentácie (EN/SK/CZ), aktualizácia webstránky `web/` vrátane screenshotov a publikácia `dist/TrueHDRPhotoConverter-v5.1.0-win-x64.zip`
+
+### Výsledky overenia (Etapa 6)
+
+- `2026-12-14` / `2026-12-15`: `pwsh -File .\scripts\build-all.ps1 -Publish` → **Exit 0**, `TrueHDRCore.dll` `1.1.0` (`30,33 MB`, `clang-cl 23.1.7`), `truehdr_core_test.exe` **ALL C++23 TRUEHDRCORE CODEC CHECKS PASSED**, `.NET 10` WinUI 3 **0 Warnings / 0 Errors**, `xUnit` **32/32 PASSED**, ZIP `dist/TrueHDRPhotoConverter-v5.1.0-win-x64.zip` (`40,87 MB`).
+- `2026-12-14`: 24 Mpx (`6000×4000`, `Q=99`, `libjpeg-turbo`) CLI benchmark: Ultra HDR JPEG `14,66 MB → 6,19 MB` (Gain Mapa `8,85 MB → 0,38 MB`, **23,3× menšia**), HEIC Gain Map `11,35 MB → 9,24 MB`, SDR AVIF `nclx=1, prof=0`.

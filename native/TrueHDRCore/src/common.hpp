@@ -16,6 +16,26 @@ struct ImageMetadata {
     std::vector<uint8_t> icc;
     std::vector<uint8_t> exif;  // raw TIFF payload (no "Exif\0\0" prefix)
     std::vector<uint8_t> xmp;   // UTF-8 XML payload
+
+    // Parsed PNG color-space signals (normalized to canonical sRGB / Rec.2020 PQ on load)
+    bool has_cicp = false;
+    uint8_t cicp_primaries = 2;   // ITU-T H.273 (1=BT.709, 9=BT.2020, 12=Display P3)
+    uint8_t cicp_transfer = 2;    // ITU-T H.273 (13=sRGB, 16=PQ, 18=HLG)
+    uint8_t cicp_matrix = 0;      // 0 = RGB identity
+    uint8_t cicp_full_range = 1;
+    bool has_srgb_chunk = false;
+    bool has_gama = false;
+    double file_gamma = 0.0;
+    bool has_chrm = false;
+    double chrm_wx = 0.0;
+    double chrm_wy = 0.0;
+    double chrm_rx = 0.0;
+    double chrm_ry = 0.0;
+    double chrm_gx = 0.0;
+    double chrm_gy = 0.0;
+    double chrm_bx = 0.0;
+    double chrm_by = 0.0;
+    std::string icc_name;
 };
 
 struct ImageRGB8 {
@@ -95,11 +115,21 @@ std::vector<uint8_t> encode_jpeg_420_bytes(
     const ImageRGB8& img,
     int quality,
     const std::vector<uint8_t>* override_icc = nullptr,
-    bool write_exif_xmp = true);
+    bool write_exif_xmp = true,
+    truehdr_jpeg_encoder_t encoder = TRUEHDR_JPEG_LIBJPEG_TURBO);
 ImageRGB8 decode_jpeg_rgb8(const uint8_t* data, size_t size);
 
-void encode_sdr_jpeg_file(const ImageRGB8& sdr, const std::filesystem::path& out, int quality);
-void encode_hdr_gm_jpeg_file(const ImageRGB16& hdr, const ImageRGB8* sdr_opt, const std::filesystem::path& out, int quality);
+void encode_sdr_jpeg_file(
+    const ImageRGB8& sdr,
+    const std::filesystem::path& out,
+    int quality,
+    truehdr_jpeg_encoder_t encoder = TRUEHDR_JPEG_LIBJPEG_TURBO);
+void encode_hdr_gm_jpeg_file(
+    const ImageRGB16& hdr,
+    const ImageRGB8* sdr_opt,
+    const std::filesystem::path& out,
+    int quality,
+    truehdr_jpeg_encoder_t encoder = TRUEHDR_JPEG_LIBJPEG_TURBO);
 
 void encode_sdr_avif_file(const ImageRGB8& sdr, const std::filesystem::path& out, int quality);
 void encode_hdr_pq_avif_file(const ImageRGB16& hdr, const std::filesystem::path& out, int quality);

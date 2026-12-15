@@ -43,15 +43,15 @@ bool non_empty(const char* s) {
 extern "C" {
 
 TRUEHDR_API const char* truehdr_get_version(void) {
-    return "TrueHDRCore 1.0.0 (C++23 | libpng 1.6.59 | libjpeg-turbo 3.2.1 | libultrahdr 2.0.2 | "
+    return "TrueHDRCore 1.1.0 (C++23 | libpng 1.6.59 | libjpeg-turbo 3.2.1 | jpegli 0.12 | libultrahdr 2.0.2 | "
            "libavif 1.4.2 | libheif 1.23.7+tmap+Main10 | x265 4.3 8+10bit | libjxl 0.13.0+jhgm | "
            "OpenEXR 3.5.5+HTJ2K | lcms2 2.19.1)";
 }
 
 TRUEHDR_API uint32_t truehdr_get_capabilities(void) {
     // bit0=JPEG, bit1=UltraHDR, bit2=AVIF, bit3=HEIC, bit4=HEIC_TMAP,
-    // bit5=JXL, bit6=JXL_JHGM, bit7=EXR, bit8=PNG
-    return 0x1FFu;
+    // bit5=JXL, bit6=JXL_JHGM, bit7=EXR, bit8=PNG, bit9=JPEGLI
+    return 0x3FFu;
 }
 
 TRUEHDR_API const char* truehdr_get_last_error(void) {
@@ -62,13 +62,23 @@ TRUEHDR_API truehdr_status_t truehdr_encode_sdr_jpeg(
     const char* input_png_utf8,
     const char* output_jpg_utf8,
     int32_t quality) {
+    return truehdr_encode_sdr_jpeg_ex(
+        input_png_utf8, output_jpg_utf8, quality, TRUEHDR_JPEG_LIBJPEG_TURBO);
+}
+
+TRUEHDR_API truehdr_status_t truehdr_encode_sdr_jpeg_ex(
+    const char* input_png_utf8,
+    const char* output_jpg_utf8,
+    int32_t quality,
+    int32_t jpeg_encoder) {
     if (!non_empty(input_png_utf8) || !non_empty(output_jpg_utf8)) {
         set_error("Null or empty path");
         return TRUEHDR_ERR_INVALID_ARG;
     }
     return run_guarded([&] {
         auto img = truehdr::load_png_rgb8(truehdr::utf8_to_path(input_png_utf8));
-        truehdr::encode_sdr_jpeg_file(img, truehdr::utf8_to_path(output_jpg_utf8), quality);
+        auto enc = jpeg_encoder == TRUEHDR_JPEG_JPEGLI ? TRUEHDR_JPEG_JPEGLI : TRUEHDR_JPEG_LIBJPEG_TURBO;
+        truehdr::encode_sdr_jpeg_file(img, truehdr::utf8_to_path(output_jpg_utf8), quality, enc);
     });
 }
 
@@ -161,6 +171,16 @@ TRUEHDR_API truehdr_status_t truehdr_encode_hdr_gm_jpeg(
     const char* input_sdr_png_utf8,
     const char* output_jpg_utf8,
     int32_t quality) {
+    return truehdr_encode_hdr_gm_jpeg_ex(
+        input_hdr_png_utf8, input_sdr_png_utf8, output_jpg_utf8, quality, TRUEHDR_JPEG_LIBJPEG_TURBO);
+}
+
+TRUEHDR_API truehdr_status_t truehdr_encode_hdr_gm_jpeg_ex(
+    const char* input_hdr_png_utf8,
+    const char* input_sdr_png_utf8,
+    const char* output_jpg_utf8,
+    int32_t quality,
+    int32_t jpeg_encoder) {
     if (!non_empty(input_hdr_png_utf8) || !non_empty(output_jpg_utf8)) {
         set_error("Null or empty path");
         return TRUEHDR_ERR_INVALID_ARG;
@@ -176,7 +196,8 @@ TRUEHDR_API truehdr_status_t truehdr_encode_hdr_gm_jpeg(
                 sdr_ptr = &sdr;
             }
         }
-        truehdr::encode_hdr_gm_jpeg_file(hdr, sdr_ptr, truehdr::utf8_to_path(output_jpg_utf8), quality);
+        auto enc = jpeg_encoder == TRUEHDR_JPEG_JPEGLI ? TRUEHDR_JPEG_JPEGLI : TRUEHDR_JPEG_LIBJPEG_TURBO;
+        truehdr::encode_hdr_gm_jpeg_file(hdr, sdr_ptr, truehdr::utf8_to_path(output_jpg_utf8), quality, enc);
     });
 }
 

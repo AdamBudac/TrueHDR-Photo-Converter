@@ -1,3 +1,4 @@
+using TrueHDR.Core.Cli;
 using TrueHDR.Core.Models;
 using TrueHDR.Core.Services;
 using Xunit;
@@ -11,8 +12,9 @@ public class NativeInteropPipelineTests
     {
         var engine = new NativeCodecEngine();
         Assert.True(engine.IsAvailable(), "TrueHDRCore.dll must be available next to test runner");
-        Assert.Equal(0x1FFu, engine.GetCapabilities());
+        Assert.Equal(0x3FFu, engine.GetCapabilities());
         Assert.Contains("TrueHDRCore", engine.GetVersion());
+        Assert.Contains("jpegli", engine.GetVersion());
 
         string tmp = Path.Combine(Path.GetTempPath(), $"truehdr_e2e_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tmp);
@@ -110,11 +112,216 @@ public class NativeInteropPipelineTests
             Assert.Equal(ProcessingOutcome.Clean, summaryExrOnly.Outcome);
             Assert.Equal(1, summaryExrOnly.CleanOutputs);
             Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_HDR.exr")));
+
+            // 4. Optional jpegli JPEG encoder end-to-end (both SDR JPEG and Ultra HDR JPEG)
+            var jpegliSettings = new AppSettings
+            {
+                RenameEnabled = true,
+                Prefix = "Auto",
+                SpaceAfterPrefix = true,
+                SdrEnabled = true,
+                HdrPqEnabled = false,
+                HdrGmEnabled = true,
+                HdrGmHfEnabled = false,
+                JpegEncoder = "jpegli",
+                CodecEnabled = new Dictionary<string, bool>
+                {
+                    ["jpeg"] = true, ["jpegxl"] = false, ["heic"] = false, ["avif"] = false, ["exr"] = false,
+                },
+            };
+            var summaryJpegli = await processor.RunAsync(tmp, jpegliSettings, overwriteOutput: true);
+            Assert.Equal(ProcessingOutcome.Clean, summaryJpegli.Outcome);
+            Assert.Equal(2, summaryJpegli.CleanOutputs);
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1.jpg")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_HDR-GM-SF.jpg")));
+
+            // 5. Optional _SDR suffix end-to-end with native codecs (Color + B&W, Rename ON & OFF)
+            NativeCodecEngine.WriteSyntheticPngRgb8(Path.Combine(tmp, "TestShot_BW.png"), W, H, sdr);
+            NativeCodecEngine.WriteSyntheticPngRgb16(Path.Combine(tmp, "TestShot_BW_HDR.png"), W, H, hdr);
+
+            var sdrSuffixSettings = new AppSettings
+            {
+                RenameEnabled = true,
+                Prefix = "Auto",
+                SpaceAfterPrefix = true,
+                SdrEnabled = true,
+                SdrSuffixEnabled = true,
+                HdrPqEnabled = false,
+                HdrGmEnabled = true,
+                HdrGmHfEnabled = false,
+                CodecEnabled = new Dictionary<string, bool>
+                {
+                    ["jpeg"] = true, ["jpegxl"] = false, ["heic"] = false, ["avif"] = true, ["exr"] = false,
+                },
+            };
+            var summarySdrSuffix = await processor.RunAsync(tmp, sdrSuffixSettings, overwriteOutput: true);
+            Assert.Equal(ProcessingOutcome.Clean, summarySdrSuffix.Outcome);
+            Assert.Equal(8, summarySdrSuffix.CleanOutputs); // 2 SDR PNGs x 2 codecs + 2 HDR PNGs x 2 GM-SF codecs
+            foreach (string f in new[]
+            {
+                "Auto 1_SDR.png", "Auto 1_SDR.jpg", "Auto 1_SDR.avif",
+                "Auto 1_BW_SDR.png", "Auto 1_BW_SDR.jpg", "Auto 1_BW_SDR.avif",
+                "Auto 1_HDR.png", "Auto 1_HDR-GM-SF.jpg", "Auto 1_HDR-GM-SF.avif",
+                "Auto 1_BW_HDR.png", "Auto 1_BW_HDR-GM-SF.jpg", "Auto 1_BW_HDR-GM-SF.avif",
+            })
+            {
+                Assert.True(File.Exists(Path.Combine(outDir, f)), $"Missing expected _SDR-mode output: {f}");
+            }
         }
         finally
         {
             Directory.Delete(tmp, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task BatchProcessor_And_Cli_SdrSuffixEnabled_PreservesCompanionPairingAndLogsColorSpace()
+    {
+        string tmp = Path.Combine(Path.GetTempPath(), $"truehdr_sdrsuffix_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tmp);
+        try
+        {
+            // Minimal valid PNGs (no native DLL needed): Display P3 SDR, B&W SDR, Rec.2020 HLG HDR, B&W HDR
+            WriteMinimalPng(Path.Combine(tmp, "Shot.png"), [("cICP", [12, 13, 0, 1])]);
+            WriteMinimalPng(Path.Combine(tmp, "Shot_BW.png"), [("sRGB", [0])]);
+            WriteMinimalPng(Path.Combine(tmp, "Shot_HDR.png"), [("cICP", [9, 18, 0, 1])]);
+            WriteMinimalPng(Path.Combine(tmp, "Shot_BW_HDR.png"), [("cICP", [9, 16, 0, 1])]);
+
+            var fake = new RecordingCodecEngine();
+            var processor = new BatchProcessor(fake);
+            var settings = new AppSettings
+            {
+                RenameEnabled = true,
+                Prefix = "Auto",
+                SpaceAfterPrefix = true,
+                SdrEnabled = true,
+                SdrSuffixEnabled = true,
+                HdrPqEnabled = false,
+                HdrGmEnabled = true,
+                HdrGmHfEnabled = false,
+                CodecEnabled = new Dictionary<string, bool>
+                {
+                    ["jpeg"] = true, ["jpegxl"] = false, ["heic"] = false, ["avif"] = false, ["exr"] = false,
+                },
+            };
+
+            var summary = await processor.RunAsync(tmp, settings, overwriteOutput: true);
+            Assert.Equal(ProcessingOutcome.Clean, summary.Outcome);
+
+            string outDir = Path.Combine(tmp, "output");
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_SDR.png")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_SDR.jpg")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_BW_SDR.png")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_BW_SDR.jpg")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_HDR-GM-SF.jpg")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_BW_HDR-GM-SF.jpg")));
+
+            // Verify Gain Map companion pairing matched the _SDR and _BW_SDR copied PNGs!
+            Assert.Contains(fake.GmPairs, p =>
+                Path.GetFileName(p.HdrPng) == "Auto 1_HDR.png" &&
+                Path.GetFileName(p.SdrPng) == "Auto 1_SDR.png");
+            Assert.Contains(fake.GmPairs, p =>
+                Path.GetFileName(p.HdrPng) == "Auto 1_BW_HDR.png" &&
+                Path.GetFileName(p.SdrPng) == "Auto 1_BW_SDR.png");
+
+            // Verify non-canonical PNG color spaces (Display P3 SDR & HLG HDR) were logged
+            string logText = File.ReadAllText(summary.MainLogPath!);
+            Assert.Contains("Display P3 SDR -> normalized to sRGB", logText);
+            Assert.Contains("HLG (Rec.2020) -> normalized to Rec.2020 PQ", logText);
+
+            // RenameEnabled=false + SdrSuffixEnabled=true (and idempotency on existing _SDR filename)
+            WriteMinimalPng(Path.Combine(tmp, "Already_SDR.png"), [("sRGB", [0])]);
+            settings.RenameEnabled = false;
+            var summaryNoRename = await processor.RunAsync(tmp, settings, overwriteOutput: true);
+            Assert.Equal(ProcessingOutcome.Clean, summaryNoRename.Outcome);
+            Assert.True(File.Exists(Path.Combine(outDir, "Shot.png")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Shot_SDR.jpg")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Shot_BW.png")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Shot_BW_SDR.jpg")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Already_SDR.png")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Already_SDR.jpg")));
+            Assert.False(File.Exists(Path.Combine(outDir, "Already_SDR_SDR.jpg")));
+
+            // CLI --sdr-suffix and --no-sdr-suffix override settings_data.cfg cleanly
+            string cfgPath = Path.Combine(tmp, "cli_test.cfg");
+            settings.RenameEnabled = true;
+            settings.SdrSuffixEnabled = false;
+            SettingsStore.Save(settings, cfgPath);
+
+            int rcOn = await CliRunner.RunAsync(["--cli", "--input", tmp, "--settings", cfgPath, "--overwrite", "--sdr-suffix"], fake);
+            Assert.Equal(0, rcOn);
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1_SDR.jpg")));
+
+            settings.SdrSuffixEnabled = true;
+            SettingsStore.Save(settings, cfgPath);
+            int rcOff = await CliRunner.RunAsync(["--cli", "--input", tmp, "--settings", cfgPath, "--overwrite", "--no-sdr-suffix"], fake);
+            Assert.Equal(0, rcOff);
+            Assert.True(File.Exists(Path.Combine(outDir, "Auto 1.jpg")));
+            Assert.False(File.Exists(Path.Combine(outDir, "Auto 1_SDR.jpg")));
+        }
+        finally
+        {
+            Directory.Delete(tmp, recursive: true);
+        }
+    }
+
+    private static void WriteMinimalPng(string path, (string Type, byte[] Data)[] extraChunks)
+    {
+        using var fs = File.Create(path);
+        fs.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        WriteChunk(fs, "IHDR", [0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+        foreach (var (type, data) in extraChunks)
+            WriteChunk(fs, type, data);
+        WriteChunk(fs, "IDAT", [0x78, 0x9C, 0x63, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01]);
+        WriteChunk(fs, "IEND", []);
+    }
+
+    private static void WriteChunk(Stream s, string type, byte[] data)
+    {
+        Span<byte> lenBuf = stackalloc byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(lenBuf, (uint)data.Length);
+        s.Write(lenBuf);
+        s.Write(System.Text.Encoding.ASCII.GetBytes(type));
+        s.Write(data);
+        s.Write([0, 0, 0, 0]);
+    }
+
+    private sealed class RecordingCodecEngine : ICodecEngine
+    {
+        public List<(string HdrPng, string? SdrPng, string OutPath)> GmPairs { get; } = [];
+        public string GetVersion() => "RecordingFake";
+        public uint GetCapabilities() => 0x3FF;
+        public bool IsAvailable() => true;
+
+        private static void Touch(string outPath) => File.WriteAllBytes(outPath, new byte[128]);
+        public void EncodeSdrJpeg(string inputPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo) => Touch(outputJpg);
+        public void EncodeSdrAvif(string inputPng, string outputAvif, int quality) => Touch(outputAvif);
+        public void EncodeSdrJxl(string inputPng, string outputJxl, int quality) => Touch(outputJxl);
+        public void EncodeSdrHeic(string inputPng, string outputHeic, int quality) => Touch(outputHeic);
+        public void EncodeHdrPqAvif(string inputHdrPng, string outputAvif, int quality) => Touch(outputAvif);
+        public void EncodeHdrPqHeic(string inputHdrPng, string outputHeic, int quality) => Touch(outputHeic);
+        public void EncodeHdrPqJxl(string inputHdrPng, string outputJxl, int quality) => Touch(outputJxl);
+        public void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo)
+        {
+            GmPairs.Add((inputHdrPng, inputSdrPng, outputJpg));
+            Touch(outputJpg);
+        }
+        public void EncodeHdrGmAvif(string inputHdrPng, string? inputSdrPng, string outputAvif, int quality, GainMapDirection direction)
+        {
+            GmPairs.Add((inputHdrPng, inputSdrPng, outputAvif));
+            Touch(outputAvif);
+        }
+        public void EncodeHdrGmHeic(string inputHdrPng, string? inputSdrPng, string outputHeic, int quality, GainMapDirection direction)
+        {
+            GmPairs.Add((inputHdrPng, inputSdrPng, outputHeic));
+            Touch(outputHeic);
+        }
+        public void EncodeHdrGmJxl(string inputHdrPng, string? inputSdrPng, string outputJxl, int quality, GainMapDirection direction)
+        {
+            GmPairs.Add((inputHdrPng, inputSdrPng, outputJxl));
+            Touch(outputJxl);
+        }
+        public void EncodeHdrExr(string inputHdrPng, string outputExr, ExrCompression compression, float dwaLevel) => Touch(outputExr);
     }
 
     [Fact]
@@ -176,7 +383,7 @@ public class NativeInteropPipelineTests
         : ICodecEngine, IAbortableCodecEngine
     {
         public string GetVersion() => "FakeAbortable";
-        public uint GetCapabilities() => 0x1FF;
+        public uint GetCapabilities() => 0x3FF;
         public bool IsAvailable() => true;
         public void AbortCurrentWork() => abortSignal.Set();
 
@@ -189,13 +396,13 @@ public class NativeInteropPipelineTests
                 throw new OperationCanceledException("Aborted immediately.");
         }
 
-        public void EncodeSdrJpeg(string inputPng, string outputJpg, int quality) { }
+        public void EncodeSdrJpeg(string inputPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo) { }
         public void EncodeSdrAvif(string inputPng, string outputAvif, int quality) { }
         public void EncodeSdrJxl(string inputPng, string outputJxl, int quality) { }
         public void EncodeHdrPqAvif(string inputHdrPng, string outputAvif, int quality) { }
         public void EncodeHdrPqHeic(string inputHdrPng, string outputHeic, int quality) { }
         public void EncodeHdrPqJxl(string inputHdrPng, string outputJxl, int quality) { }
-        public void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality) { }
+        public void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo) { }
         public void EncodeHdrGmAvif(string inputHdrPng, string? inputSdrPng, string outputAvif, int quality, GainMapDirection direction) { }
         public void EncodeHdrGmHeic(string inputHdrPng, string? inputSdrPng, string outputHeic, int quality, GainMapDirection direction) { }
         public void EncodeHdrGmJxl(string inputHdrPng, string? inputSdrPng, string outputJxl, int quality, GainMapDirection direction) { }

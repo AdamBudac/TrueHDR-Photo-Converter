@@ -15,7 +15,10 @@ $buildDir = Join-Path $nativeDir "build"
 $vcpkgInstalled = Join-Path $nativeDir "vcpkg_installed"
 
 # 1. Install vcpkg native codec dependencies if not yet present
-if (-not (Test-Path (Join-Path $vcpkgInstalled "x64-windows-portable\lib\libpng16.lib"))) {
+$vcpkgLibDir = Join-Path $vcpkgInstalled "x64-windows-portable\lib"
+$requiredLibs = @("libpng16.lib", "jpegli.lib", "hwy.lib", "jxl.lib")
+$missingLib = $requiredLibs | Where-Object { -not (Test-Path (Join-Path $vcpkgLibDir $_)) } | Select-Object -First 1
+if ($missingLib) {
     Push-Location $nativeDir
     & vcpkg install `
         --triplet=x64-windows-portable `
@@ -28,11 +31,46 @@ if (-not (Test-Path (Join-Path $vcpkgInstalled "x64-windows-portable\lib\libpng1
     if ($rc -ne 0) { exit $rc }
 }
 
-# 2. Configure & build C++23 TrueHDRCore.dll + smoke test
+# 2. Configure & build C++23 TrueHDRCore.dll + smoke test (prefer portable clang-cl + lld-link, clean MSVC fallback)
 $vcpkgToolchain = (Join-Path $repo ".tools\vcpkg\scripts\buildsystems\vcpkg.cmake") -replace '\\', '/'
 $installedCmake = $vcpkgInstalled -replace '\\', '/'
+$llvmBin = Join-Path $repo ".tools\llvm\bin"
+$clangCl = (Join-Path $llvmBin "clang-cl.exe") -replace '\\', '/'
+$lldLink = (Join-Path $llvmBin "lld-link.exe") -replace '\\', '/'
+$llvmLib = (Join-Path $llvmBin "llvm-lib.exe") -replace '\\', '/'
+
+$cmakeCompilerArgs = @()
+$useClangCl = Test-Path (Join-Path $llvmBin "clang-cl.exe")
+if ($useClangCl) {
+    $cmakeCompilerArgs += @(
+        "-DCMAKE_C_COMPILER=$clangCl",
+        "-DCMAKE_CXX_COMPILER=$clangCl",
+        "-DCMAKE_LINKER=$lldLink",
+        "-DCMAKE_AR=$llvmLib"
+    )
+    $rcExe = Get-ChildItem (Join-Path $repo ".tools\msvc\Windows Kits\10\bin") -Recurse -File -Filter "rc.exe" -ErrorAction SilentlyContinue |
+        Where-Object { $_.DirectoryName -match '\\x64$' } | Select-Object -First 1
+    $mtExe = Get-ChildItem (Join-Path $repo ".tools\msvc\Windows Kits\10\bin") -Recurse -File -Filter "mt.exe" -ErrorAction SilentlyContinue |
+        Where-Object { $_.DirectoryName -match '\\x64$' } | Select-Object -First 1
+    if ($rcExe) { $cmakeCompilerArgs += "-DCMAKE_RC_COMPILER=$($rcExe.FullName -replace '\\', '/')" }
+    if ($mtExe) { $cmakeCompilerArgs += "-DCMAKE_MT=$($mtExe.FullName -replace '\\', '/')" }
+}
+
+# Clear CMake build cache if switching compilers (e.g. cl.exe -> clang-cl.exe) to avoid stale Ninja state
+$cachePath = Join-Path $buildDir "CMakeCache.txt"
+if (Test-Path $cachePath) {
+    $cacheMatch = Select-String -Path $cachePath -Pattern "^CMAKE_CXX_COMPILER:FILEPATH=(.*)$" | Select-Object -First 1
+    $cachedCxx = if ($cacheMatch) { $cacheMatch.Matches[0].Groups[1].Value } else { $null }
+    $cachedIsClang = $cachedCxx -match "clang-cl"
+    if ($cachedCxx -and ($cachedIsClang -ne $useClangCl)) {
+        Write-Host "[TrueHDR] Compiler changed ($cachedCxx -> $(if ($useClangCl) { 'clang-cl' } else { 'cl.exe' })); cleaning $buildDir..." -ForegroundColor Yellow
+        Remove-Item $buildDir -Recurse -Force
+    }
+}
+
 & cmake -S $srcDir -B $buildDir -G Ninja `
     -DCMAKE_BUILD_TYPE=Release `
+    @cmakeCompilerArgs `
     "-DCMAKE_TOOLCHAIN_FILE=$vcpkgToolchain" `
     -DVCPKG_MANIFEST_MODE=OFF `
     "-DVCPKG_INSTALLED_DIR=$installedCmake" `
@@ -58,7 +96,9 @@ if ($Publish) {
     $distDir = Join-Path $distRoot "TrueHDRPhotoConverter"
     $csprojPath = Join-Path $repo "src\TrueHDRPhotoConverter\TrueHDRPhotoConverter.csproj"
 
-    if (Test-Path $distDir) { Remove-Item $distDir -Recurse -Force }
+    if (Test-Path $distDir) {
+        Get-ChildItem $distDir -Force | Remove-Item -Recurse -Force
+    }
     & dotnet publish $csprojPath `
         -c Release -r win-x64 -p:Platform=x64 --self-contained true -o $distDir
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -9,6 +9,7 @@
       "name": "libjpeg-turbo",
       "features": ["turbojpeg"]
     },
+    "jpegli",
     {
       "name": "libavif",
       "default-features": false,

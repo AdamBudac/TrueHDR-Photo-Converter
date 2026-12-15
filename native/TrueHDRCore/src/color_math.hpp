@@ -2,7 +2,9 @@
 
 #include "common.hpp"
 
+#ifndef TRUEHDR_NO_LCMS2
 #include <lcms2.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -32,6 +34,43 @@ inline const std::array<float, 65536>& pq_eotf_lut() {
             double den = std::max(1e-12, c2 - c3 * p);
             double lin01 = std::pow(num / den, 1.0 / m1);
             t[i] = static_cast<float>(lin01 * scale);
+        }
+        return t;
+    }();
+    return lut;
+}
+
+inline uint16_t linear_to_pq16(float lin_203) {
+    constexpr double m1 = 2610.0 / 16384.0;
+    constexpr double m2 = 2523.0 / 4096.0 * 128.0;
+    constexpr double c1 = 3424.0 / 4096.0;
+    constexpr double c2 = 2413.0 / 4096.0 * 32.0;
+    constexpr double c3 = 2392.0 / 4096.0 * 32.0;
+    const double y = std::clamp(
+        static_cast<double>(lin_203) * (static_cast<double>(kSdrWhiteNits) / static_cast<double>(kPqMaxNits)),
+        0.0, 1.0);
+    if (y <= 0.0) return 0u;
+    const double ym1 = std::pow(y, m1);
+    const double pq = std::pow((c1 + c2 * ym1) / (1.0 + c3 * ym1), m2);
+    return static_cast<uint16_t>(std::lround(std::clamp(pq, 0.0, 1.0) * 65535.0));
+}
+
+// Cached 65536-entry ITU-R BT.2100 HLG inverse OETF LUT: signal E' [0..65535] -> scene linear E [0, 1].
+inline const std::array<float, 65536>& hlg_inv_oetf_lut() {
+    static const std::array<float, 65536> lut = [] {
+        std::array<float, 65536> t{};
+        constexpr double a = 0.17883277;
+        constexpr double b = 1.0 - 4.0 * a;            // 0.28466892
+        constexpr double c = 0.55991072952956202;      // 0.5 - a * ln(4 * a)
+        for (uint32_t i = 0; i < 65536; ++i) {
+            const double ep = static_cast<double>(i) / 65535.0;
+            double lin = 0.0;
+            if (ep <= 0.5) {
+                lin = (ep * ep) / 3.0;
+            } else {
+                lin = (std::exp((ep - c) / a) + b) / 12.0;
+            }
+            t[i] = static_cast<float>(std::clamp(lin, 0.0, 1.0));
         }
         return t;
     }();
@@ -70,6 +109,79 @@ inline void rgb2020_to_rgb709(float r2, float g2, float b2, float& r7, float& g7
     r7 = std::clamp(1.6604910f * r2 - 0.5876411f * g2 - 0.0728499f * b2, 0.0f, 1.0f);
     g7 = std::clamp(-0.1245505f * r2 + 1.1328999f * g2 - 0.0083494f * b2, 0.0f, 1.0f);
     b7 = std::clamp(-0.0181508f * r2 - 0.1005789f * g2 + 1.1187297f * b2, 0.0f, 1.0f);
+}
+
+// Exact linear Display P3 (D65, CICP 12) -> linear Rec.2020 (D65, CICP 9) 3x3 matrix
+inline void p3_to_rgb2020(float rp, float gp, float bp, float& r2, float& g2, float& b2) {
+    r2 = std::max(0.0f, 0.7538330f * rp + 0.1985974f * gp + 0.0475696f * bp);
+    g2 = std::max(0.0f, 0.0457438f * rp + 0.9417772f * gp + 0.0124789f * bp);
+    b2 = std::max(0.0f, -0.0012103f * rp + 0.0176017f * gp + 0.9836086f * bp);
+}
+
+// Exact linear Display P3 (D65, CICP 12) -> linear BT.709 / sRGB (D65, CICP 1) 3x3 matrix
+inline void p3_to_rgb709(float rp, float gp, float bp, float& r7, float& g7, float& b7) {
+    r7 = std::clamp(1.2249402f * rp - 0.2249402f * gp, 0.0f, 1.0f);
+    g7 = std::clamp(-0.0420570f * rp + 1.0420570f * gp, 0.0f, 1.0f);
+    b7 = std::clamp(-0.0196376f * rp - 0.0786360f * gp + 1.0982736f * bp, 0.0f, 1.0f);
+}
+
+// Analytical HDR normalization: converts 16-bit HDR RGB from (primaries, transfer) into
+// canonical 16-bit Rec.2020 PQ (ITU-R BT.2100). Supports:
+//   - transfer 16 (PQ) with primaries 12 (Display P3) or 1 (BT.709)
+//   - transfer 18 (HLG: inverse OETF + BT.2100 OOTF gamma=1.2 @ 1000 nits -> 203 nits = 1.0)
+//     with primaries 9 (Rec.2020), 12 (Display P3), or 1 (BT.709).
+inline void normalize_hdr16_to_rec2020_pq(
+    std::vector<uint16_t>& pixels,
+    uint8_t src_primaries,
+    uint8_t src_transfer) {
+    const size_t npix = pixels.size() / 3;
+    const bool is_hlg = (src_transfer == 18);
+    const auto& pq_lut = pq_eotf_lut();
+    const auto& hlg_lut = hlg_inv_oetf_lut();
+
+    // Scene luminance weights in source primaries for ITU-R BT.2100 HLG OOTF
+    float kr = 0.2627f, kg = 0.6780f, kb = 0.0593f;  // Rec.2020 default
+    if (src_primaries == 12) {
+        kr = 0.2289746f; kg = 0.6917385f; kb = 0.0792869f;  // Display P3 (D65)
+    } else if (src_primaries == 1) {
+        kr = 0.2126f; kg = 0.7152f; kb = 0.0722f;           // BT.709
+    }
+    constexpr float kHlgRefPeakRel = 1000.0f / kSdrWhiteNits;  // 1000 nits / 203 nits
+
+    for (size_t i = 0; i < npix; ++i) {
+        const uint16_t r16 = pixels[3 * i + 0];
+        const uint16_t g16 = pixels[3 * i + 1];
+        const uint16_t b16 = pixels[3 * i + 2];
+
+        float rl = 0.0f, gl = 0.0f, bl = 0.0f;
+        if (is_hlg) {
+            const float rs = hlg_lut[r16];
+            const float gs = hlg_lut[g16];
+            const float bs = hlg_lut[b16];
+            const float ys = kr * rs + kg * gs + kb * bs;
+            if (ys > 1e-12f) {
+                const float gain = kHlgRefPeakRel * std::pow(ys, 0.2f);  // gamma - 1 = 1.2 - 1 = 0.2
+                rl = rs * gain;
+                gl = gs * gain;
+                bl = bs * gain;
+            }
+        } else {
+            rl = pq_lut[r16];
+            gl = pq_lut[g16];
+            bl = pq_lut[b16];
+        }
+
+        float r2 = rl, g2 = gl, b2 = bl;
+        if (src_primaries == 12) {
+            p3_to_rgb2020(rl, gl, bl, r2, g2, b2);
+        } else if (src_primaries == 1) {
+            rgb709_to_rgb2020(rl, gl, bl, r2, g2, b2);
+        }
+
+        pixels[3 * i + 0] = linear_to_pq16(r2);
+        pixels[3 * i + 1] = linear_to_pq16(g2);
+        pixels[3 * i + 2] = linear_to_pq16(b2);
+    }
 }
 
 // Convert 16-bit Rec.2020 PQ RGB image into linear float32 RGB (1.0 == 203 nits).
@@ -129,6 +241,7 @@ inline ImageRGB8 tonemap_rec2020_linear_to_srgb8(
     return out;
 }
 
+#ifndef TRUEHDR_NO_LCMS2
 // Standard compact sRGB ICC profile built via LittleCMS (cached).
 inline const std::vector<uint8_t>& standard_srgb_icc() {
     static const std::vector<uint8_t> prof = [] {
@@ -166,6 +279,7 @@ inline const std::vector<uint8_t>& standard_rec2020_icc() {
     }();
     return prof;
 }
+#endif  // !TRUEHDR_NO_LCMS2
 
 // ---------------------------------------------------------------------------
 // Exact float32 RGB -> YUV 4:2:0 converters (eliminates libheif BT.601 mismatch!)

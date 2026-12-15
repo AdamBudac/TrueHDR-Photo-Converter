@@ -99,17 +99,29 @@ avifImage* make_hdr_pq_avif_image_420(const ImageRGB16& hdr) {
     return image;
 }
 
-void configure_avif_encoder(avifEncoder* enc, int quality, uint32_t width, uint32_t height) {
+void configure_avif_encoder(
+    avifEncoder* enc,
+    int quality,
+    int gm_quality,
+    uint32_t width,
+    uint32_t height,
+    uint32_t gm_width = 0,
+    uint32_t gm_height = 0) {
     enc->codecChoice = AVIF_CODEC_CHOICE_AOM;
     enc->maxThreads = hardware_threads();
     enc->speed = 6;
     enc->quality = std::clamp(quality, 0, 100);
     enc->qualityAlpha = AVIF_QUALITY_LOSSLESS;
-    enc->qualityGainMap = std::clamp(quality, 0, 100);
-    // 4x4 = 16 tiles for fast multi-threaded dav1d decoding (~80-120 ms on 6000x4000)
+    enc->qualityGainMap = std::clamp(gm_quality, 0, 100);
+    // 4x4 = 16 tiles for fast multi-threaded dav1d decoding (~80-120 ms on 6000x4000).
+    // libavif applies the same tile log2 to the gain map; clamp to 2x2 if a downscaled gain map < 256 px.
     enc->autoTiling = AVIF_FALSE;
-    enc->tileColsLog2 = (width >= 512) ? 2 : 0;
-    enc->tileRowsLog2 = (height >= 512) ? 2 : 0;
+    int tile_cols = (width >= 512) ? 2 : 0;
+    int tile_rows = (height >= 512) ? 2 : 0;
+    if (gm_width > 0 && gm_width < 256) tile_cols = std::min(tile_cols, 1);
+    if (gm_height > 0 && gm_height < 256) tile_rows = std::min(tile_rows, 1);
+    enc->tileColsLog2 = tile_cols;
+    enc->tileRowsLog2 = tile_rows;
 }
 
 void write_avif_to_file(avifEncoder* enc, const avifImage* image, const std::filesystem::path& out) {
@@ -145,10 +157,11 @@ avifUnsignedFraction to_unsigned_frac(double v) {
 }  // namespace
 
 void encode_sdr_avif_file(const ImageRGB8& sdr, const std::filesystem::path& out, int quality) {
-    AvifImageGuard ig(make_sdr_avif_image_420(sdr, true));
+    // Input PNG is already normalized to canonical sRGB in load_png_rgb8 -> emit clean colr(nclx) 1/13/1 only
+    AvifImageGuard ig(make_sdr_avif_image_420(sdr, false));
     AvifEncoderGuard eg(avifEncoderCreate());
     if (!eg.enc) throw std::runtime_error("avifEncoderCreate failed");
-    configure_avif_encoder(eg.enc, quality, sdr.width, sdr.height);
+    configure_avif_encoder(eg.enc, quality, quality, sdr.width, sdr.height);
     write_avif_to_file(eg.enc, ig.img, out);
 }
 
@@ -156,7 +169,7 @@ void encode_hdr_pq_avif_file(const ImageRGB16& hdr, const std::filesystem::path&
     AvifImageGuard ig(make_hdr_pq_avif_image_420(hdr));
     AvifEncoderGuard eg(avifEncoderCreate());
     if (!eg.enc) throw std::runtime_error("avifEncoderCreate failed");
-    configure_avif_encoder(eg.enc, quality, hdr.width, hdr.height);
+    configure_avif_encoder(eg.enc, quality, quality, hdr.width, hdr.height);
     write_avif_to_file(eg.enc, ig.img, out);
 }
 
@@ -186,8 +199,11 @@ void encode_hdr_gm_avif_file(
     AvifImageGuard base_guard(
         hdr_first ? make_hdr_pq_avif_image_420(hdr) : make_sdr_avif_image_420(*sdr_src, false));
 
-    // Compute shared ISO 21496-1 gain map (offset = 1/64, real peak headroom)
-    GainMapComputation gm = compute_iso21496_gain_map(hdr_lin_2020, *sdr_src, direction);
+    // Compute shared ISO 21496-1 gain map (offset = 1/64, real peak headroom;
+    // 1/2 linear resolution when quality < 100, full 1:1 resolution at quality == 100)
+    const bool half_gm = (std::clamp(quality, 0, 100) < 100);
+    const int gm_q = compute_gain_map_quality(quality);
+    GainMapComputation gm = compute_iso21496_gain_map(hdr_lin_2020, *sdr_src, direction, half_gm);
 
     // Encode gain map pixels in strict 4:2:0 (8-bit, full range, unspecified primaries/transfer per libavif spec)
     avifImage* gm_img = avifImageCreate(gm.gain_map.width, gm.gain_map.height, 8, AVIF_PIXEL_FORMAT_YUV420);
@@ -248,7 +264,8 @@ void encode_hdr_gm_avif_file(
 
     AvifEncoderGuard eg(avifEncoderCreate());
     if (!eg.enc) throw std::runtime_error("avifEncoderCreate failed");
-    configure_avif_encoder(eg.enc, quality, hdr.width, hdr.height);
+    configure_avif_encoder(
+        eg.enc, quality, gm_q, hdr.width, hdr.height, gm.gain_map.width, gm.gain_map.height);
     write_avif_to_file(eg.enc, base_guard.img, out);
 }
 

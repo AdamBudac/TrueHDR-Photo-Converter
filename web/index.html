@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TrueHDR Photo Converter — Native Windows 11 SDR &amp; True HDR Batch Converter</title>
-  <meta name="description" content="Fast native Windows 11 desktop &amp; CLI automation tool (.NET 10 + WinUI 3 + C++23) for batch converting SDR &amp; True HDR PNG photos into JPEG, Ultra HDR, JPEG XL, HEIC, AVIF, and OpenEXR.">
+  <meta name="description" content="Fast native Windows 11 desktop &amp; CLI automation tool (.NET 10 + WinUI 3 + C++23 clang-cl/MSVC SIMD) for batch converting SDR &amp; True HDR PNG photos into JPEG (libjpeg-turbo/jpegli), Ultra HDR, JPEG XL, HEIC, AVIF, and OpenEXR.">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -57,7 +57,7 @@
         <div class="hero-badge">
           <span class="hero-badge-ver">
             <span class="hero-badge-dot" aria-hidden="true"></span>
-            <span id="hero-badge-ver-text">v5.0.0</span>
+            <span id="hero-badge-ver-text">v5.1.0</span>
           </span>
           <span class="hero-badge-sep" aria-hidden="true">·</span>
           <span id="hero-badge-native" data-i18n="badge_native">Windows 11 Native</span>
@@ -71,17 +71,17 @@
         </h1>
 
         <p class="hero-subtitle" data-i18n="hero_subtitle">
-          Fast native Windows 11 GUI and CLI automation tool that classifies, renames, and converts 8-bit sRGB and 16-bit Rec.2020 PQ PNG exports into JPEG, Ultra HDR, JPEG XL, HEIC, AVIF, and OpenEXR.
+          Fast native Windows 11 GUI and CLI automation tool that classifies, renames, and converts SDR (sRGB / Display P3 / Adobe RGB) and True HDR (16-bit Rec.2020 PQ / HLG) PNG exports into JPEG, Ultra HDR, JPEG XL, HEIC, AVIF, and OpenEXR.
         </p>
 
         <div class="hero-actions">
-          <a id="hero-download-btn" class="btn btn-primary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.0.0/TrueHDRPhotoConverter-v5.0.0-win-x64.zip">
+          <a id="hero-download-btn" class="btn btn-primary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.1.0/TrueHDRPhotoConverter-v5.1.0-win-x64.zip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            <span id="hero-download-label" data-i18n="btn_download">Download v5.0.0 (Windows x64)</span>
+            <span id="hero-download-label" data-i18n="btn_download">Download v5.1.0 (Windows x64)</span>
           </a>
 
           <a class="btn btn-secondary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter" target="_blank" rel="noopener noreferrer">
@@ -95,7 +95,7 @@
         <div class="hero-meta">
           <span data-i18n="meta_platform">Windows 11 / 10 (64-bit x64)</span>
           <span>·</span>
-          <span id="meta-size">41.6 MB Portable ZIP</span>
+          <span id="meta-size">40.9 MB Portable ZIP</span>
           <span>·</span>
           <span data-i18n="meta_nondestructive">100% Non-Destructive</span>
         </div>
@@ -114,7 +114,7 @@
         <div class="section-header">
           <span class="section-kicker" data-i18n="feat_kicker">Highlights</span>
           <h2 data-i18n="feat_title">Engineered for Color Accuracy &amp; Speed</h2>
-          <p data-i18n="feat_desc">Every encoder is compiled statically in native C++23 and cross-verified against official decoders for strict 4:2:0 subsampling, GPU hardware decoding, and ISO 21496-1 HDR Gain Map precision.</p>
+          <p data-i18n="feat_desc">Every encoder is compiled statically in native C++23 with a hybrid LLVM clang-cl + MSVC toolchain (runtime dynamic AVX2 / AVX-512 / AVX10.2 SIMD) and verified for strict 4:2:0 subsampling, GPU decoding, and ISO 21496-1 Gain Map precision.</p>
         </div>
 
         <div class="grid-3">
@@ -122,24 +122,24 @@
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             </div>
-            <h3 data-i18n="f1_title">Real PNG HDR Metadata Detection</h3>
-            <p data-i18n="f1_desc">Reads PNG cICP (PQ/HLG), embedded ICC cicp tags, and cLLI/mDCV headers directly without decoding pixels — recognizing Lightroom exports and HDRFrame screenshots even without _HDR in filenames.</p>
+            <h3 data-i18n="f1_title">PNG HDR Detection &amp; Color Normalization</h3>
+            <p data-i18n="f1_desc">Reads PNG cICP (PQ/HLG), ICC cicp, and cLLI/mDCV headers without decoding pixels, and auto-normalizes Display P3 / Adobe RGB SDR and HLG / P3 PQ HDR into canonical sRGB and Rec.2020 PQ (0% overhead fast-path).</p>
           </article>
 
           <article class="card">
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
             </div>
-            <h3 data-i18n="f2_title">Full ISO 21496-1 Gain Maps (SF &amp; HF)</h3>
-            <p data-i18n="f2_desc">Native Gain Map encoding across JPEG, AVIF, HEIC (tmap), and JPEG XL (jhgm) with standard 1/64 offset, real peak headroom, and both mobile SDR-first and Adobe HDR-first directions simultaneously.</p>
+            <h3 data-i18n="f2_title">Adaptive ISO 21496-1 Gain Maps (SF &amp; HF)</h3>
+            <p data-i18n="f2_desc">Native 3-channel Gain Maps across JPEG, AVIF, HEIC (tmap), and JXL (jhgm) in both SDR-first and HDR-first modes — compact 1/2 linear resolution for Q &lt; 100 (~3–5× smaller) and full 1:1 resolution at Q = 100.</p>
           </article>
 
           <article class="card">
             <div class="card-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
             </div>
-            <h3 data-i18n="f3_title">GPU-Decodable HEIC &amp; Tiled AVIF</h3>
-            <p data-i18n="f3_desc">512×512 grid-tiled HEIC emitting pure Main / Main 10 profiles (never RExt) with explicit colr(nclx) for fast multi-threaded hardware decode, alongside 4×4 tiled 10-bit Rec.2020 PQ AVIF.</p>
+            <h3 data-i18n="f3_title">GPU HEIC, Pure-CICP AVIF &amp; Dual JPEG</h3>
+            <p data-i18n="f3_desc">512×512 grid-tiled HEIC with pure Main / Main 10 profiles (never RExt), 4×4 tiled pure-CICP AVIF (no ICC bloat), and selectable libjpeg-turbo (cleanest gradients) or jpegli (~20–30% smaller) JPEG encoding.</p>
           </article>
 
           <article class="card">
@@ -163,7 +163,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
             </div>
             <h3 data-i18n="f6_title">Headless CLI &amp; Split Config</h3>
-            <p data-i18n="f6_desc">Script batch runs via --cli with identical codec quality and renaming rules. App preferences (settings_app.ini) and converter config (settings_data.cfg) stay cleanly separated.</p>
+            <p data-i18n="f6_desc">Script batch runs via --cli (--jpeg-encoder, --sdr-suffix, --gm-direction) with identical quality and naming rules. App preferences (settings_app.ini) and converter config (settings_data.cfg) stay cleanly separated.</p>
           </article>
         </div>
       </div>
@@ -175,7 +175,7 @@
         <div class="section-header">
           <span class="section-kicker" data-i18n="codecs_kicker">Native C++23 Engine</span>
           <h2 data-i18n="codecs_title">Codec &amp; HDR Capability Matrix</h2>
-          <p data-i18n="codecs_desc">Compiled directly into TrueHDRCore.dll with strict 4:2:0 subsampling for JPEG, AVIF, and HEIC (native XYB for JPEG XL).</p>
+          <p data-i18n="codecs_desc">TrueHDRCore.dll 1.1.0 compiled with hybrid LLVM clang-cl 23.1.7 + MSVC 14.44 (dynamic runtime SIMD dispatch) and strict 4:2:0 subsampling for JPEG, AVIF, and HEIC (native XYB for JPEG XL).</p>
         </div>
 
         <div class="table-wrap">
@@ -198,8 +198,8 @@
                 <td><span class="pill pill-no">—</span></td>
                 <td><span class="pill pill-yes">ISO 21496-1</span></td>
                 <td><span class="pill pill-no">—</span></td>
-                <td data-i18n="td_jpeg">Single-pass 4:2:0 base + 4:2:0 gain map, offset 1/64, true peak headroom, zero duplicate APP2</td>
-                <td>libjpeg-turbo 3.2.1<br>libultrahdr 2.0.2</td>
+                <td data-i18n="td_jpeg">Selectable libjpeg-turbo (default, cleanest gradients) or jpegli (~20–30% smaller); single-pass ISO 21496-1 4:2:0 base + adaptive 1/2 gain map (1:1 at Q=100), offset 1/64, real peak headroom</td>
+                <td>libjpeg-turbo 3.2.1 · jpegli 0.12<br>libultrahdr 2.0.2</td>
               </tr>
               <tr>
                 <td>AVIF</td>
@@ -207,7 +207,7 @@
                 <td><span class="pill pill-yes">10-bit PQ</span></td>
                 <td><span class="pill pill-yes">tmap 4:2:0</span></td>
                 <td><span class="pill pill-yes">tmap 4:2:0</span></td>
-                <td data-i18n="td_avif">4×4 tile grid, pure CICP 1/13/1 (SDR) &amp; 9/16/9 (PQ), in-RAM Gain Map</td>
+                <td data-i18n="td_avif">4×4 tile grid, pure CICP colr(nclx) 1/13/1 full (SDR, zero ICC) &amp; 9/16/9 (PQ), adaptive 4:2:0 Gain Map</td>
                 <td>libavif 1.4.2<br>aom 3.15.3 · dav1d 1.5.5</td>
               </tr>
               <tr>
@@ -216,7 +216,7 @@
                 <td><span class="pill pill-yes">Main 10 PQ</span></td>
                 <td><span class="pill pill-yes">ISO tmap</span></td>
                 <td><span class="pill pill-yes">ISO tmap</span></td>
-                <td data-i18n="td_heic">512×512 MT grid, explicit colr(nclx), limited-range 10-bit, GPU HW-decodable (no RExt)</td>
+                <td data-i18n="td_heic">512×512 MT grid, explicit colr(nclx), limited-range 10-bit, GPU HW-decodable Main / Main 10 (no RExt), adaptive tmap</td>
                 <td>libheif 1.23.7 (tmap)<br>x265 4.3 (8+10-bit AVX2)</td>
               </tr>
               <tr>
@@ -225,8 +225,8 @@
                 <td><span class="pill pill-yes">Rec.2020 PQ</span></td>
                 <td><span class="pill pill-yes">jhgm box</span></td>
                 <td><span class="pill pill-yes">jhgm box</span></td>
-                <td data-i18n="td_jxl">Lossy VarDCT (gaborish=1, effort=7, brotli_effort=11) + native ISO 21496-1 jhgm box</td>
-                <td>libjxl 0.13.0</td>
+                <td data-i18n="td_jxl">Lossy VarDCT (gaborish=1, effort=7, brotli_effort=11) + ISO 21496-1 jhgm box (sRGB GM, lossless Modular 1:1 at Q=100)</td>
+                <td>libjxl 0.13.0<br>Highway AVX-512 / AVX10.2</td>
               </tr>
               <tr>
                 <td>OpenEXR</td>
@@ -249,17 +249,17 @@
         <div class="section-header">
           <span class="section-kicker" data-i18n="naming_kicker">Zero Collisions</span>
           <h2 data-i18n="naming_title">Canonical Output Naming &amp; Suffixes</h2>
-          <p data-i18n="naming_desc">All modes (SDR, HDR/PQ, SDR-First Gain Map, HDR-First Gain Map, and OpenEXR) can run simultaneously on the same photo batch without overwriting each other.</p>
+          <p data-i18n="naming_desc">All modes (SDR with optional _SDR suffix, HDR/PQ, SDR-First Gain Map, HDR-First Gain Map, and OpenEXR) can run simultaneously on the same photo batch without overwriting each other.</p>
         </div>
 
         <div class="suffix-list">
           <div class="suffix-item">
-            <span data-i18n="suf_sdr">SDR Color (JPEG, JXL, HEIC, AVIF)</span>
-            <code>Image 1.jpg</code>
+            <span data-i18n="suf_sdr">SDR Color (optional _SDR)</span>
+            <code>Image 1[_SDR].jpg</code>
           </div>
           <div class="suffix-item">
-            <span data-i18n="suf_sdr_bw">SDR Black &amp; White</span>
-            <code>Image 1_BW.avif</code>
+            <span data-i18n="suf_sdr_bw">SDR Black &amp; White (optional _SDR)</span>
+            <code>Image 1_BW[_SDR].avif</code>
           </div>
           <div class="suffix-item">
             <span data-i18n="suf_pq">HDR / PQ (JXL, HEIC, AVIF)</span>
@@ -290,7 +290,7 @@
             <p data-i18n="cta_desc">Download the self-contained Windows 11 / 10 (64-bit x64) portable ZIP. Extract anywhere and launch TrueHDRPhotoConverter.exe — no .NET runtime or external tools required.</p>
           </div>
           <div class="cta-actions">
-            <a id="cta-download-btn" class="btn btn-primary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.0.0/TrueHDRPhotoConverter-v5.0.0-win-x64.zip">
+            <a id="cta-download-btn" class="btn btn-primary" href="https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.1.0/TrueHDRPhotoConverter-v5.1.0-win-x64.zip">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>

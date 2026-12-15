@@ -1,9 +1,9 @@
 {
-  "version": "5.0.0",
+  "version": "5.1.0",
   "url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases",
-  "download_url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.0.0/TrueHDRPhotoConverter-v5.0.0-win-x64.zip",
-  "release_date": "2026-12-04",
-  "size": "41.6 MB",
+  "download_url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.1.0/TrueHDRPhotoConverter-v5.1.0-win-x64.zip",
+  "release_date": "2026-12-15",
+  "size": "40.9 MB",
   "platform": "Windows 11 / 10 (64-bit x64)",
-  "notes": "Unified native Windows 11 edition (.NET 10 + WinUI 3 + C++23 TrueHDRCore.dll), automatic PNG HDR metadata detection (cICP / ICC / cLLI / mDCV), compact 2x2 dashboard, instant Stop abort, and slim 41.6 MB portable ZIP."
+  "notes": "Selectable libjpeg-turbo / jpegli JPEG encoder, optional _SDR filename suffix, adaptive 1/2-resolution Gain Maps with Q=100 full-resolution lossless mode, automatic PNG color-space normalization (Display P3 / Adobe RGB / HLG), pure CICP SDR AVIF, and hybrid LLVM clang-cl + MSVC dynamic SIMD native engine."
 }

@@ -6,6 +6,89 @@ using System.Text.RegularExpressions;
 namespace TrueHDR.Core.Services;
 
 /// <summary>
+/// Structured color-space metadata extracted from PNG header chunks before IDAT.
+/// </summary>
+public sealed record PngColorInfo(
+    bool? IsHdr,
+    byte? CicpPrimaries,
+    byte? CicpTransfer,
+    byte? IccCicpPrimaries,
+    byte? IccCicpTransfer,
+    bool HasHdrMasteringChunk,
+    bool HasSrgbChunk,
+    string? IccProfileName)
+{
+    public static readonly PngColorInfo Empty = new(null, null, null, null, null, false, false, null);
+
+    public byte? EffectivePrimaries => CicpPrimaries ?? IccCicpPrimaries;
+    public byte? EffectiveTransfer => CicpTransfer ?? IccCicpTransfer;
+
+    /// <summary>
+    /// Returns an informational notice when the PNG carries a non-canonical color space
+    /// that <c>TrueHDRCore.dll</c> automatically normalizes (e.g. Display P3 / Adobe RGB / ProPhoto SDR -&gt; sRGB,
+    /// or HLG / Display P3 PQ / BT.709 PQ HDR -&gt; Rec.2020 PQ), or <c>null</c> when already canonical or untagged.
+    /// </summary>
+    public string? GetNormalizationNotice(bool effectiveIsHdr)
+    {
+        if (effectiveIsHdr)
+        {
+            if (EffectiveTransfer == 18)
+            {
+                string primName = EffectivePrimaries switch
+                {
+                    9 or null => "Rec.2020",
+                    12 => "Display P3",
+                    1 => "BT.709",
+                    byte p => $"CICP primaries={p}",
+                };
+                return $"HLG ({primName}) -> normalized to Rec.2020 PQ";
+            }
+
+            if (EffectiveTransfer == 16 && EffectivePrimaries is byte hdrPrim && hdrPrim is not 9 and not 2 and not 0)
+            {
+                string primName = hdrPrim switch
+                {
+                    12 => "Display P3",
+                    1 => "BT.709",
+                    _ => $"CICP primaries={hdrPrim}",
+                };
+                return $"{primName} PQ -> normalized to Rec.2020 PQ";
+            }
+
+            if (EffectiveTransfer is null && !string.IsNullOrWhiteSpace(IccProfileName))
+            {
+                if (PngMetadataInspector.IsHlgProfileName(IccProfileName))
+                    return $"ICC '{IccProfileName}' (HLG) -> normalized to Rec.2020 PQ";
+                if (PngMetadataInspector.IsNonRec2020HdrProfileName(IccProfileName))
+                    return $"ICC '{IccProfileName}' -> normalized to Rec.2020 PQ";
+            }
+
+            return null;
+        }
+
+        // SDR path: canonical target is sRGB (CICP primaries=1, transfer=13)
+        if (EffectivePrimaries is byte sdrPrim && sdrPrim is not 1 and not 2 and not 0)
+        {
+            string primName = sdrPrim switch
+            {
+                12 => "Display P3",
+                9 => "Rec.2020",
+                _ => $"CICP primaries={sdrPrim}",
+            };
+            return $"{primName} SDR -> normalized to sRGB";
+        }
+
+        if (EffectivePrimaries is null && !HasSrgbChunk && !string.IsNullOrWhiteSpace(IccProfileName)
+            && PngMetadataInspector.IsNonSrgbSdrProfileName(IccProfileName))
+        {
+            return $"ICC '{IccProfileName}' -> normalized to sRGB";
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
 /// Fast header-only PNG metadata inspector (reads chunks before IDAT/IEND without decoding pixels).
 /// Detects HDR (PQ / HLG) vs SDR color signaling per PNG 3rd Edition &amp; ICC v4.4 specifications:
 ///   1. PNG cICP chunk (authoritative: transfer 16=PQ, 18=HLG vs SDR transfers 1/4/5/6/13)
@@ -27,27 +110,69 @@ public static partial class PngMetadataInspector
     [GeneratedRegex(@"(?:sRGB|Display[\s_\-]?P3|Adobe[\s_\-]?RGB|ProPhoto|Rec\.?\s*709|BT\.?709)", RegexOptions.IgnoreCase)]
     private static partial Regex SdrProfileNameRegex();
 
+    [GeneratedRegex(@"(?:^|[\s_\-\.])HLG(?:$|[\s_\-\.])", RegexOptions.IgnoreCase)]
+    private static partial Regex HlgProfileNameRegex();
+
+    [GeneratedRegex(@"(?:Display[\s_\-]?P3|DCI[\s_\-]?P3|Adobe[\s_\-]?RGB|ProPhoto|Apple[\s_\-]?RGB|Wide[\s_\-]?Gamut|Rec\.?\s*2020|BT\.?2020)", RegexOptions.IgnoreCase)]
+    private static partial Regex NonSrgbProfileNameRegex();
+
+    [GeneratedRegex(@"(?:Display[\s_\-]?P3|DCI[\s_\-]?P3|Rec\.?\s*709|BT\.?709)", RegexOptions.IgnoreCase)]
+    private static partial Regex NonRec2020ProfileNameRegex();
+
+    [GeneratedRegex(@"(?:2020|2100|RGB_D65_202)", RegexOptions.IgnoreCase)]
+    private static partial Regex Rec2020ProfileNameRegex();
+
+    internal static bool IsHlgProfileName(string name) => HlgProfileNameRegex().IsMatch(name);
+
+    internal static bool IsNonRec2020HdrProfileName(string name) =>
+        NonRec2020ProfileNameRegex().IsMatch(name) && !Rec2020ProfileNameRegex().IsMatch(name);
+
+    internal static bool IsNonSrgbSdrProfileName(string name) =>
+        NonSrgbProfileNameRegex().IsMatch(name)
+        && !name.Contains("sRGB", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Inspects real PNG header metadata to determine whether the file is HDR (<c>true</c>),
     /// SDR (<c>false</c>), or lacks conclusive color-space metadata (<c>null</c>).
     /// </summary>
-    public static bool? TryDetectHdr(string filePath)
+    public static bool? TryDetectHdr(string filePath) => InspectColorInfo(filePath).IsHdr;
+
+    /// <summary>
+    /// Inspects PNG header chunks before IDAT and returns structured color-space details
+    /// (CICP primaries/transfer, embedded ICC CICP, HDR mastering chunks, sRGB chunk, ICC profile name).
+    /// </summary>
+    public static PngColorInfo InspectColorInfo(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
-            return null;
+            return PngColorInfo.Empty;
 
         try
         {
             using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             Span<byte> sig = stackalloc byte[8];
             if (fs.Read(sig) != 8 || !sig.SequenceEqual(PngSignature))
-                return null;
+                return PngColorInfo.Empty;
 
             bool? cicpHdr = null;
+            byte? cicpPrimaries = null;
+            byte? cicpTransfer = null;
             bool? iccpCicpHdr = null;
+            byte? iccpCicpPrimaries = null;
+            byte? iccpCicpTransfer = null;
             bool? iccpNameHdr = null;
+            string? iccProfileName = null;
             bool hasHdrMasteringChunk = false;
             bool hasSrgbChunk = false;
+
+            PngColorInfo BuildInfo() => new(
+                IsHdr: Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk),
+                CicpPrimaries: cicpPrimaries,
+                CicpTransfer: cicpTransfer,
+                IccCicpPrimaries: iccpCicpPrimaries,
+                IccCicpTransfer: iccpCicpTransfer,
+                HasHdrMasteringChunk: hasHdrMasteringChunk,
+                HasSrgbChunk: hasSrgbChunk,
+                IccProfileName: iccProfileName);
 
             Span<byte> chunkHeader = stackalloc byte[8];
             while (fs.Read(chunkHeader) == 8)
@@ -72,15 +197,19 @@ public static partial class PngMetadataInspector
                     case 0x63494350u: // cICP (PNG 3rd Edition Coding-independent Code Points)
                     {
                         byte[]? data = ReadChunkPayload(fs, len);
-                        if (data is null) return Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk);
+                        if (data is null) return BuildInfo();
                         if (data.Length >= 4)
+                        {
+                            cicpPrimaries = data[0];
+                            cicpTransfer = data[1];
                             cicpHdr = ClassifyCicpTransfer(data[1]);
+                        }
                         break;
                     }
                     case 0x634C4C49u: // cLLI (Content Light Level Info - HDR only)
                     {
                         if (!TrySkip(fs, (long)len + 4))
-                            return Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk);
+                            return BuildInfo();
                         if (len >= 8)
                             hasHdrMasteringChunk = true;
                         break;
@@ -88,7 +217,7 @@ public static partial class PngMetadataInspector
                     case 0x6D444356u: // mDCV (Mastering Display Color Volume - HDR only)
                     {
                         if (!TrySkip(fs, (long)len + 4))
-                            return Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk);
+                            return BuildInfo();
                         if (len >= 24)
                             hasHdrMasteringChunk = true;
                         break;
@@ -96,31 +225,31 @@ public static partial class PngMetadataInspector
                     case 0x73524742u: // sRGB
                     {
                         if (!TrySkip(fs, (long)len + 4))
-                            return Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk);
+                            return BuildInfo();
                         hasSrgbChunk = true;
                         break;
                     }
                     case 0x69434350u: // iCCP (Embedded ICC profile)
                     {
                         byte[]? data = ReadChunkPayload(fs, len);
-                        if (data is null) return Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk);
-                        InspectIccpChunk(data, ref iccpCicpHdr, ref iccpNameHdr);
+                        if (data is null) return BuildInfo();
+                        InspectIccpChunk(data, ref iccpCicpHdr, ref iccpCicpPrimaries, ref iccpCicpTransfer, ref iccpNameHdr, ref iccProfileName);
                         break;
                     }
                     default:
                     {
                         if (!TrySkip(fs, (long)len + 4))
-                            return Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk);
+                            return BuildInfo();
                         break;
                     }
                 }
             }
 
-            return Resolve(cicpHdr, iccpCicpHdr, hasHdrMasteringChunk, iccpNameHdr, hasSrgbChunk);
+            return BuildInfo();
         }
         catch
         {
-            return null;
+            return PngColorInfo.Empty;
         }
     }
 
@@ -147,13 +276,21 @@ public static partial class PngMetadataInspector
         _ => null,
     };
 
-    private static void InspectIccpChunk(byte[] data, ref bool? iccpCicpHdr, ref bool? iccpNameHdr)
+    private static void InspectIccpChunk(
+        byte[] data,
+        ref bool? iccpCicpHdr,
+        ref byte? iccpCicpPrimaries,
+        ref byte? iccpCicpTransfer,
+        ref bool? iccpNameHdr,
+        ref string? iccProfileName)
     {
         int nulIdx = Array.IndexOf(data, (byte)0);
         if (nulIdx < 0 || nulIdx + 2 >= data.Length)
             return;
 
         string profileName = Encoding.Latin1.GetString(data, 0, nulIdx);
+        if (string.IsNullOrWhiteSpace(iccProfileName) && !string.IsNullOrWhiteSpace(profileName))
+            iccProfileName = profileName;
         iccpNameHdr ??= ClassifyProfileName(profileName);
 
         // Compression method 0 = zlib deflate
@@ -177,9 +314,14 @@ public static partial class PngMetadataInspector
             }
 
             byte[] icc = decompressed.ToArray();
-            bool? embeddedCicp = TryReadIccCicpTag(icc);
-            if (embeddedCicp.HasValue)
-                iccpCicpHdr = embeddedCicp.Value;
+            if (TryReadIccCicpTag(icc, out byte primaries, out byte transfer))
+            {
+                iccpCicpPrimaries = primaries;
+                iccpCicpTransfer = transfer;
+                bool? embeddedCicp = ClassifyCicpTransfer(transfer);
+                if (embeddedCicp.HasValue)
+                    iccpCicpHdr = embeddedCicp.Value;
+            }
         }
         catch
         {
@@ -187,14 +329,16 @@ public static partial class PngMetadataInspector
         }
     }
 
-    private static bool? TryReadIccCicpTag(byte[] icc)
+    private static bool TryReadIccCicpTag(byte[] icc, out byte primaries, out byte transfer)
     {
+        primaries = 0;
+        transfer = 0;
         if (icc.Length < 132)
-            return null;
+            return false;
 
         uint tagCount = BinaryPrimitives.ReadUInt32BigEndian(icc.AsSpan(128, 4));
         if (tagCount == 0 || tagCount > 256)
-            return null;
+            return false;
 
         for (int i = 0; i < tagCount; i++)
         {
@@ -213,10 +357,14 @@ public static partial class PngMetadataInspector
                 int off = (int)offset;
                 uint tagType = BinaryPrimitives.ReadUInt32BigEndian(icc.AsSpan(off, 4));
                 if (tagType == 0x63696370u) // 'cicp' type -> [8]=primaries, [9]=transfer, [10]=matrix, [11]=fullRange
-                    return ClassifyCicpTransfer(icc[off + 9]);
+                {
+                    primaries = icc[off + 8];
+                    transfer = icc[off + 9];
+                    return true;
+                }
             }
         }
-        return null;
+        return false;
     }
 
     private static bool? ClassifyProfileName(string name)

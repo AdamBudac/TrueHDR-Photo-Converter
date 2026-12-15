@@ -182,6 +182,7 @@ public static class SettingsStore
         sb.AppendLine();
         sb.AppendLine("[Processing]");
         sb.AppendLine($"sdr_enabled={FormatBool(settings.SdrEnabled)}");
+        sb.AppendLine($"sdr_suffix_enabled={FormatBool(settings.SdrSuffixEnabled)}");
         sb.AppendLine($"hdr_pq_enabled={FormatBool(settings.HdrPqEnabled)}");
         sb.AppendLine($"hdr_gm_enabled={FormatBool(settings.HdrGmEnabled)}");
         sb.AppendLine($"hdr_gm_hf_enabled={FormatBool(settings.HdrGmHfEnabled)}");
@@ -189,6 +190,7 @@ public static class SettingsStore
         sb.AppendLine("[Codecs]");
         sb.AppendLine($"jpeg_enabled={FormatBool(settings.IsCodecEnabled("jpeg"))}");
         sb.AppendLine($"jpeg_quality={settings.GetQuality("jpeg", 95).ToString(CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"jpeg_encoder={settings.JpegEncoder}");
         sb.AppendLine($"jpegxl_enabled={FormatBool(settings.IsCodecEnabled("jpegxl"))}");
         sb.AppendLine($"jpegxl_quality={settings.GetQuality("jpegxl", 90).ToString(CultureInfo.InvariantCulture)}");
         sb.AppendLine($"heic_enabled={FormatBool(settings.IsCodecEnabled("heic"))}");
@@ -231,11 +233,13 @@ public static class SettingsStore
                 case "zero_fill_mode": s.ZeroFillMode = val; break;
                 case "zero_fill_digits": s.ZeroFillDigits = ParseInt(val, s.ZeroFillDigits); break;
                 case "sdr_enabled": s.SdrEnabled = ParseBool(val, s.SdrEnabled); break;
+                case "sdr_suffix_enabled": s.SdrSuffixEnabled = ParseBool(val, s.SdrSuffixEnabled); break;
                 case "hdr_pq_enabled": s.HdrPqEnabled = ParseBool(val, s.HdrPqEnabled); break;
                 case "hdr_gm_enabled": s.HdrGmEnabled = ParseBool(val, s.HdrGmEnabled); break;
                 case "hdr_gm_hf_enabled": s.HdrGmHfEnabled = ParseBool(val, s.HdrGmHfEnabled); break;
                 case "jpeg_enabled": s.CodecEnabled["jpeg"] = ParseBool(val, true); break;
                 case "jpeg_quality": s.CodecQuality["jpeg"] = ParseInt(val, 95); break;
+                case "jpeg_encoder": s.JpegEncoder = val; break;
                 case "jpegxl_enabled": s.CodecEnabled["jpegxl"] = ParseBool(val, true); break;
                 case "jpegxl_quality": s.CodecQuality["jpegxl"] = ParseInt(val, 90); break;
                 case "heic_enabled": s.CodecEnabled["heic"] = ParseBool(val, true); break;

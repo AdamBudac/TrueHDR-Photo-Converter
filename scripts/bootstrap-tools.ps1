@@ -1,8 +1,9 @@
-# Bootstraps all C# (.NET 10 + WinUI 3) and C++23 (MSVC + Win11 SDK + vcpkg + CMake + Ninja + NASM)
+# Bootstraps all C# (.NET 10 + WinUI 3) and C++23 (MSVC + LLVM/clang-cl + Win11 SDK + vcpkg + CMake + Ninja + NASM)
 # developer dependencies locally inside <repo>/.tools/ without global Visual Studio installation.
 # Usage:  pwsh -File .\scripts\bootstrap-tools.ps1
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $toolsDir = Join-Path $repoRoot ".tools"
@@ -84,10 +85,39 @@ set "UCRTVersion=10.0.26100.0"
 set "VisualStudioVersion=17.0"
 set "VSCMD_VER=17.14.0"
 '@
-Set-Content -Path (Join-Path $auxDir "vcvars64.bat") -Encoding Ascii -Value '@echo off' + "`r`n" + 'call "%~dp0vcvarsall.bat" amd64 %*'
+Set-Content -Path (Join-Path $auxDir "vcvars64.bat") -Encoding Ascii -Value ("@echo off`r`ncall `"%~dp0vcvarsall.bat`" amd64 %*")
 Set-Content -Path (Join-Path $commonToolsDir "VsDevCmd.bat") -Encoding Ascii -Value '@echo off'
 
-# 6. vcpkg
+# 6. Portable LLVM/Clang (clang-cl + lld-link + llvm-lib for Highway/SIMD codecs & TrueHDRCore.dll)
+# Note: Use .tar.xz (not .tar.zst) because LLVM compresses .tar.zst with --long=31, exceeding Windows bsdtar's 128 MB zstd window limit.
+$llvmDir = Join-Path $toolsDir "llvm"
+if (-not (Test-Path (Join-Path $llvmDir "bin\clang-cl.exe"))) {
+    $a = Get-LatestReleaseAsset "llvm/llvm-project" "^clang\+llvm-.*-x86_64-pc-windows-msvc\.tar\.xz$"
+    $archive = Join-Path $dlDir $a.name
+    if (-not (Test-Path $archive)) {
+        Write-Host "[TrueHDR] Downloading portable LLVM $($a.tag) ($($a.name))..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri $a.url -OutFile $archive -UseBasicParsing
+    }
+    $tmp = Join-Path $dlDir "llvm_ext"
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+    New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+    Write-Host "[TrueHDR] Extracting portable LLVM to $llvmDir..." -ForegroundColor Cyan
+    & tar.exe -xf $archive -C $tmp
+    if ($LASTEXITCODE -ne 0) { throw "Failed to extract $archive via tar.exe (exit $LASTEXITCODE)" }
+    if (Test-Path $llvmDir) { Remove-Item $llvmDir -Recurse -Force }
+    if (Test-Path (Join-Path $tmp "bin\clang-cl.exe")) {
+        Move-Item $tmp $llvmDir -Force
+    } else {
+        $inner = Get-ChildItem $tmp -Directory | Select-Object -First 1
+        if (-not $inner -or -not (Test-Path (Join-Path $inner.FullName "bin\clang-cl.exe"))) {
+            throw "Extracted LLVM archive did not contain bin\clang-cl.exe"
+        }
+        Move-Item $inner.FullName $llvmDir -Force
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# 7. vcpkg
 $vcpkgDir = Join-Path $toolsDir "vcpkg"
 if (-not (Test-Path (Join-Path $vcpkgDir "vcpkg.exe"))) {
     if (-not (Test-Path $vcpkgDir)) {

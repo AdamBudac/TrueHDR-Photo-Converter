@@ -35,6 +35,14 @@ typedef enum truehdr_gm_direction_t {
     TRUEHDR_GM_HDR_FIRST = 1
 } truehdr_gm_direction_t;
 
+// JPEG encoder backend selector (both emit strict 8-bit 4:2:0 sRGB SOF0 Baseline + optimized Huffman):
+//   0 = libjpeg-turbo (default; cleanest smooth gradients / minimal banding)
+//   1 = jpegli (google/jpegli; ~20-30% smaller files on textured scenes, higher banding risk on smooth gradients)
+typedef enum truehdr_jpeg_encoder_t {
+    TRUEHDR_JPEG_LIBJPEG_TURBO = 0,
+    TRUEHDR_JPEG_JPEGLI = 1
+} truehdr_jpeg_encoder_t;
+
 // OpenEXR compression enum matching Python/UI identifiers.
 typedef enum truehdr_exr_compression_t {
     TRUEHDR_EXR_NONE = 0,
@@ -57,7 +65,7 @@ typedef enum truehdr_exr_compression_t {
 TRUEHDR_API const char* truehdr_get_version(void);
 
 // Returns a bitmask of compiled capabilities (bit0=JPEG, bit1=UltraHDR, bit2=AVIF,
-// bit3=HEIC, bit4=HEIC_TMAP, bit5=JXL, bit6=JXL_JHGM, bit7=EXR, bit8=PNG).
+// bit3=HEIC, bit4=HEIC_TMAP, bit5=JXL, bit6=JXL_JHGM, bit7=EXR, bit8=PNG, bit9=JPEGLI).
 TRUEHDR_API uint32_t truehdr_get_capabilities(void);
 
 // Retrieve last error message for the calling thread (UTF-8, do not free).
@@ -71,6 +79,12 @@ TRUEHDR_API truehdr_status_t truehdr_encode_sdr_jpeg(
     const char* input_png_utf8,
     const char* output_jpg_utf8,
     int32_t quality);
+
+TRUEHDR_API truehdr_status_t truehdr_encode_sdr_jpeg_ex(
+    const char* input_png_utf8,
+    const char* output_jpg_utf8,
+    int32_t quality,
+    int32_t jpeg_encoder);
 
 TRUEHDR_API truehdr_status_t truehdr_encode_sdr_avif(
     const char* input_png_utf8,
@@ -115,6 +129,13 @@ TRUEHDR_API truehdr_status_t truehdr_encode_hdr_gm_jpeg(
     const char* input_sdr_png_utf8,
     const char* output_jpg_utf8,
     int32_t quality);
+
+TRUEHDR_API truehdr_status_t truehdr_encode_hdr_gm_jpeg_ex(
+    const char* input_hdr_png_utf8,
+    const char* input_sdr_png_utf8,
+    const char* output_jpg_utf8,
+    int32_t quality,
+    int32_t jpeg_encoder);
 
 TRUEHDR_API truehdr_status_t truehdr_encode_hdr_gm_avif(
     const char* input_hdr_png_utf8,

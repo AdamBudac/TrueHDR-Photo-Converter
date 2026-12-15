@@ -89,7 +89,8 @@ public static class FileRenamer
                 if (string.IsNullOrWhiteSpace(newBase))
                     newBase = f.NormalizedBase;
 
-                string targetName = $"{newBase}{f.Suffix}{f.Extension}";
+                string targetSuffix = FileClassifier.GetTargetSuffix(f, settings.SdrSuffixEnabled);
+                string targetName = $"{newBase}{targetSuffix}{f.Extension}";
                 plan.Add(new RenamePlanEntry(f, Path.Combine(outputDir, targetName)));
             }
         }

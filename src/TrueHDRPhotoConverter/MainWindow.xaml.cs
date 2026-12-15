@@ -74,9 +74,10 @@ public sealed partial class MainWindow : Window
     [
         (".NET Runtime", "10.0", "Lib_DotNet"),
         ("WinUI 3 / Windows App SDK", "2.7.0", "Lib_WinUI"),
-        ("TrueHDRCore (C++23)", "1.0.0", "Lib_Core"),
+        ("TrueHDRCore (C++23)", "1.1.0", "Lib_Core"),
         ("libpng", "1.6.59", "Lib_Png"),
         ("libjpeg-turbo", "3.2.1", "Lib_JpegTurbo"),
+        ("jpegli", "0.12 (google/jpegli)", "Lib_Jpegli"),
         ("libultrahdr", "2.0.2", "Lib_UltraHdr"),
         ("libavif", "1.4.2", "Lib_Avif"),
         ("aom (libaom)", "3.15.3", "Lib_Aom"),
@@ -239,6 +240,7 @@ public sealed partial class MainWindow : Window
         ConfigureNumericBox(AvifQualityBox, 0L, 100L, defaultVal: 85L, updatesPreview: false);
 
         ConfigureComboHoverWheel(ZeroFillModeCombo);
+        ConfigureComboHoverWheel(JpegEncoderCombo);
         ConfigureComboHoverWheel(ExrCompressionCombo);
         ConfigureComboHoverWheel(ThemeCombo);
         ConfigureComboHoverWheel(LanguageCombo);
@@ -586,6 +588,7 @@ public sealed partial class MainWindow : Window
             ZeroFillManualItem.Content = _loc.Get("Cmb_Manual");
 
             JpegCheck.Content = _loc.Get("Codec_Jpeg");
+            ToolTipService.SetToolTip(JpegEncoderCombo, _loc.Get("Tip_JpegEncoder"));
             JxlCheck.Content = _loc.Get("Codec_Jxl");
             HeicCheck.Content = _loc.Get("Codec_Heic");
             AvifCheck.Content = _loc.Get("Codec_Avif");
@@ -599,10 +602,12 @@ public sealed partial class MainWindow : Window
             }
 
             SdrCheck.Content = _loc.Get("Mode_Sdr");
+            SdrSuffixCheck.Content = _loc.Get("Chk_SdrSuffix");
             HdrPqCheck.Content = _loc.Get("Mode_HdrPq");
             HdrGmSfCheck.Content = _loc.Get("Mode_HdrGmSf");
             HdrGmHfCheck.Content = _loc.Get("Mode_HdrGmHf");
             ToolTipService.SetToolTip(SdrCheck, _loc.Get("Tip_Sdr"));
+            ToolTipService.SetToolTip(SdrSuffixCheck, _loc.Get("Tip_SdrSuffix"));
             ToolTipService.SetToolTip(HdrPqCheck, _loc.Get("Tip_HdrPq"));
             ToolTipService.SetToolTip(HdrGmSfCheck, _loc.Get("Tip_HdrGmSf"));
             ToolTipService.SetToolTip(HdrGmHfCheck, _loc.Get("Tip_HdrGmHf"));
@@ -662,6 +667,7 @@ public sealed partial class MainWindow : Window
 
             // Refresh all ComboBox visible display labels cleanly
             RefreshComboDisplay(ZeroFillModeCombo);
+            RefreshComboDisplay(JpegEncoderCombo);
             RefreshComboDisplay(ExrCompressionCombo);
             RefreshComboDisplay(ThemeCombo);
             RefreshComboDisplay(LanguageCombo);
@@ -825,6 +831,7 @@ public sealed partial class MainWindow : Window
     {
         InputDirBox.Text = s.LastInputDir ?? "";
         SdrCheck.IsChecked = s.SdrEnabled;
+        SdrSuffixCheck.IsChecked = s.SdrSuffixEnabled;
         HdrPqCheck.IsChecked = s.HdrPqEnabled;
         HdrGmSfCheck.IsChecked = s.HdrGmEnabled;
         HdrGmHfCheck.IsChecked = s.HdrGmHfEnabled;
@@ -836,6 +843,7 @@ public sealed partial class MainWindow : Window
         ExrCheck.IsChecked = s.IsCodecEnabled("exr");
 
         JpegQualityBox.Text = s.GetQuality("jpeg", 95).ToString(CultureInfo.InvariantCulture);
+        JpegEncoderCombo.SelectedIndex = string.Equals(s.JpegEncoder, "jpegli", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         JxlQualityBox.Text = s.GetQuality("jpegxl", 90).ToString(CultureInfo.InvariantCulture);
         HeicQualityBox.Text = s.GetQuality("heic", 85).ToString(CultureInfo.InvariantCulture);
         AvifQualityBox.Text = s.GetQuality("avif", 85).ToString(CultureInfo.InvariantCulture);
@@ -864,6 +872,7 @@ public sealed partial class MainWindow : Window
 
     private AppSettings CollectSettingsFromUi()
     {
+        string jpegEnc = (JpegEncoderCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "libjpeg-turbo";
         string exrComp = (ExrCompressionCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "lj2k";
         string zfMode = (ZeroFillModeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
 
@@ -871,6 +880,7 @@ public sealed partial class MainWindow : Window
         {
             LastInputDir = string.IsNullOrWhiteSpace(InputDirBox.Text) ? null : InputDirBox.Text.Trim(),
             SdrEnabled = SdrCheck.IsChecked == true,
+            SdrSuffixEnabled = SdrSuffixCheck.IsChecked == true,
             HdrPqEnabled = HdrPqCheck.IsChecked == true,
             HdrGmEnabled = HdrGmSfCheck.IsChecked == true,
             HdrGmHfEnabled = HdrGmHfCheck.IsChecked == true,
@@ -889,6 +899,7 @@ public sealed partial class MainWindow : Window
                 ["heic"] = ParseClampedInt(HeicQualityBox.Text, 85, 0, 100),
                 ["avif"] = ParseClampedInt(AvifQualityBox.Text, 85, 0, 100),
             },
+            JpegEncoder = jpegEnc,
             ExrCompression = exrComp,
             RenameEnabled = RenameCheck.IsChecked == true,
             Prefix = PrefixBox.Text,

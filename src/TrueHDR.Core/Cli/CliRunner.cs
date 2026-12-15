@@ -18,7 +18,7 @@ public static class CliRunner
         if (args.Any(a => a is "-h" or "--help"))
         {
             Console.WriteLine("TrueHDR Photo Converter (Windows Native .NET 10 + C++23)");
-            Console.WriteLine("Usage: TrueHDRPhotoConverter --cli --input <dir> [--overwrite] [--settings <cfg|json>] [--gm-direction sdr_first|hdr_first|both]");
+            Console.WriteLine("Usage: TrueHDRPhotoConverter --cli --input <dir> [--overwrite] [--settings <cfg|json>] [--gm-direction sdr_first|hdr_first|both] [--jpeg-encoder libjpeg-turbo|jpegli] [--sdr-suffix|--no-sdr-suffix]");
             return 0;
         }
 
@@ -31,6 +31,8 @@ public static class CliRunner
         string? inputDir = null;
         string? settingsPath = null;
         string? gmDirOverride = null;
+        string? jpegEncoderOverride = null;
+        bool? sdrSuffixOverride = null;
         bool overwrite = false;
 
         for (int i = 0; i < args.Length; i++)
@@ -46,6 +48,15 @@ public static class CliRunner
                 case "--gm-direction" when i + 1 < args.Length:
                     gmDirOverride = args[++i];
                     break;
+                case "--jpeg-encoder" when i + 1 < args.Length:
+                    jpegEncoderOverride = args[++i];
+                    break;
+                case "--sdr-suffix":
+                    sdrSuffixOverride = true;
+                    break;
+                case "--no-sdr-suffix":
+                    sdrSuffixOverride = false;
+                    break;
                 case "--overwrite":
                     overwrite = true;
                     break;
@@ -54,6 +65,15 @@ public static class CliRunner
 
         settingsPath ??= SettingsStore.ResolveSettingsPath();
         var settings = SettingsStore.Load(settingsPath);
+
+        if (sdrSuffixOverride.HasValue)
+            settings.SdrSuffixEnabled = sdrSuffixOverride.Value;
+
+        if (!string.IsNullOrWhiteSpace(jpegEncoderOverride))
+        {
+            settings.JpegEncoder = jpegEncoderOverride;
+            settings.Normalize();
+        }
 
         if (!string.IsNullOrWhiteSpace(gmDirOverride))
         {

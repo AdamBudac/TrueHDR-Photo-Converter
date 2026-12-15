@@ -11,6 +11,8 @@ $ninjaDir = Join-Path $toolsDir "ninja"
 $nasmDir = Join-Path $toolsDir "nasm"
 $vcpkgDir = Join-Path $toolsDir "vcpkg"
 $msvcDir = Join-Path $toolsDir "msvc"
+$llvmDir = Join-Path $toolsDir "llvm"
+$llvmBin = Join-Path $llvmDir "bin"
 
 if (-not (Test-Path (Join-Path $dotnetDir "dotnet.exe"))) {
     throw "Local .NET 10 SDK not found at $dotnetDir. Run scripts/bootstrap-tools.ps1 first."
@@ -41,11 +43,22 @@ $env:VCPKG_ROOT = $vcpkgDir
 $env:VCPKG_DISABLE_METRICS = "1"
 $env:VS170COMNTOOLS = (Join-Path $msvcDir "Common7\Tools") + "\"
 
-$prepend = @($dotnetDir, $cmakeBin, $ninjaDir, $nasmDir, $vcpkgDir) -join ";"
+$hasLlvm = Test-Path (Join-Path $llvmBin "clang-cl.exe")
+if ($hasLlvm) {
+    $env:LLVM_ROOT = $llvmDir
+    $prepend = @($dotnetDir, $llvmBin, $cmakeBin, $ninjaDir, $nasmDir, $vcpkgDir) -join ";"
+} else {
+    $prepend = @($dotnetDir, $cmakeBin, $ninjaDir, $nasmDir, $vcpkgDir) -join ";"
+}
 $env:PATH = "$prepend;$env:PATH"
 
 Write-Host "[TrueHDR] Local toolchain active:" -ForegroundColor Green
-Write-Host "  dotnet : $(& (Join-Path $dotnetDir 'dotnet.exe') --version)"
-Write-Host "  cmake  : $((& (Join-Path $cmakeBin 'cmake.exe') --version | Select-Object -First 1))"
-Write-Host "  vcpkg  : $vcpkgDir"
-Write-Host "  msvc   : $msvcDir"
+Write-Host "  dotnet   : $(& (Join-Path $dotnetDir 'dotnet.exe') --version)"
+Write-Host "  cmake    : $((& (Join-Path $cmakeBin 'cmake.exe') --version | Select-Object -First 1))"
+Write-Host "  vcpkg    : $vcpkgDir"
+Write-Host "  msvc     : $msvcDir"
+if ($hasLlvm) {
+    Write-Host "  clang-cl : $((& (Join-Path $llvmBin 'clang-cl.exe') --version | Select-Object -First 1))"
+} else {
+    Write-Host "  clang-cl : (not bootstrapped - run scripts/bootstrap-tools.ps1 for hybrid LLVM builds)" -ForegroundColor Yellow
+}

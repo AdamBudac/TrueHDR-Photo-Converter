@@ -9,7 +9,7 @@ public interface ICodecEngine
     uint GetCapabilities();
     bool IsAvailable();
 
-    void EncodeSdrJpeg(string inputPng, string outputJpg, int quality);
+    void EncodeSdrJpeg(string inputPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo);
     void EncodeSdrAvif(string inputPng, string outputAvif, int quality);
     void EncodeSdrHeic(string inputPng, string outputHeic, int quality);
     void EncodeSdrJxl(string inputPng, string outputJxl, int quality);
@@ -18,7 +18,7 @@ public interface ICodecEngine
     void EncodeHdrPqHeic(string inputHdrPng, string outputHeic, int quality);
     void EncodeHdrPqJxl(string inputHdrPng, string outputJxl, int quality);
 
-    void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality);
+    void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo);
     void EncodeHdrGmAvif(string inputHdrPng, string? inputSdrPng, string outputAvif, int quality, GainMapDirection direction);
     void EncodeHdrGmHeic(string inputHdrPng, string? inputSdrPng, string outputHeic, int quality, GainMapDirection direction);
     void EncodeHdrGmJxl(string inputHdrPng, string? inputSdrPng, string outputJxl, int quality, GainMapDirection direction);
@@ -39,8 +39,8 @@ internal static partial class TrueHdrNative
     [LibraryImport(DllName, EntryPoint = "truehdr_get_last_error")]
     internal static partial nint GetLastErrorPtr();
 
-    [LibraryImport(DllName, EntryPoint = "truehdr_encode_sdr_jpeg", StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial int EncodeSdrJpeg(string inputPng, string outputJpg, int quality);
+    [LibraryImport(DllName, EntryPoint = "truehdr_encode_sdr_jpeg_ex", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int EncodeSdrJpeg(string inputPng, string outputJpg, int quality, int jpegEncoder);
 
     [LibraryImport(DllName, EntryPoint = "truehdr_encode_sdr_avif", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int EncodeSdrAvif(string inputPng, string outputAvif, int quality);
@@ -60,8 +60,8 @@ internal static partial class TrueHdrNative
     [LibraryImport(DllName, EntryPoint = "truehdr_encode_hdr_pq_jxl", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int EncodeHdrPqJxl(string inputHdrPng, string outputJxl, int quality);
 
-    [LibraryImport(DllName, EntryPoint = "truehdr_encode_hdr_gm_jpeg", StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial int EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality);
+    [LibraryImport(DllName, EntryPoint = "truehdr_encode_hdr_gm_jpeg_ex", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality, int jpegEncoder);
 
     [LibraryImport(DllName, EntryPoint = "truehdr_encode_hdr_gm_avif", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int EncodeHdrGmAvif(string inputHdrPng, string? inputSdrPng, string outputAvif, int quality, int direction);
@@ -111,8 +111,8 @@ public sealed class NativeCodecEngine : ICodecEngine
         throw new InvalidOperationException($"Native {operation} failed (code {status}): {detail}");
     }
 
-    public void EncodeSdrJpeg(string inputPng, string outputJpg, int quality) =>
-        ThrowIfFailed(TrueHdrNative.EncodeSdrJpeg(inputPng, outputJpg, quality), "SDR JPEG");
+    public void EncodeSdrJpeg(string inputPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo) =>
+        ThrowIfFailed(TrueHdrNative.EncodeSdrJpeg(inputPng, outputJpg, quality, (int)encoder), "SDR JPEG");
 
     public void EncodeSdrAvif(string inputPng, string outputAvif, int quality) =>
         ThrowIfFailed(TrueHdrNative.EncodeSdrAvif(inputPng, outputAvif, quality), "SDR AVIF");
@@ -132,8 +132,8 @@ public sealed class NativeCodecEngine : ICodecEngine
     public void EncodeHdrPqJxl(string inputHdrPng, string outputJxl, int quality) =>
         ThrowIfFailed(TrueHdrNative.EncodeHdrPqJxl(inputHdrPng, outputJxl, quality), "HDR-PQ JXL");
 
-    public void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality) =>
-        ThrowIfFailed(TrueHdrNative.EncodeHdrGmJpeg(inputHdrPng, inputSdrPng, outputJpg, quality), "HDR-GM JPEG");
+    public void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo) =>
+        ThrowIfFailed(TrueHdrNative.EncodeHdrGmJpeg(inputHdrPng, inputSdrPng, outputJpg, quality, (int)encoder), "HDR-GM JPEG");
 
     public void EncodeHdrGmAvif(string inputHdrPng, string? inputSdrPng, string outputAvif, int quality, GainMapDirection direction) =>
         ThrowIfFailed(TrueHdrNative.EncodeHdrGmAvif(inputHdrPng, inputSdrPng, outputAvif, quality, (int)direction), "HDR-GM AVIF");

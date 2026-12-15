@@ -9,6 +9,15 @@ public enum GainMapDirection
     HdrFirst = 1,
 }
 
+public enum JpegEncoder
+{
+    /// <summary>libjpeg-turbo (default; cleanest smooth gradients / minimal banding).</summary>
+    LibjpegTurbo = 0,
+
+    /// <summary>google/jpegli (~20-30% smaller files on textured scenes, higher banding risk on smooth gradients).</summary>
+    Jpegli = 1,
+}
+
 public enum ExrCompression
 {
     None = 0,
@@ -31,6 +40,30 @@ public static class CodecCatalog
 {
     public static readonly string[] AllCodecs = ["jpeg", "jpegxl", "heic", "avif", "exr"];
     public static readonly string[] CodecsWithQuality = ["jpeg", "jpegxl", "heic", "avif"];
+
+    public static readonly IReadOnlyList<(string Key, string DisplayName, JpegEncoder Value)> JpegEncoders =
+    [
+        ("libjpeg-turbo", "libjpeg-turbo", JpegEncoder.LibjpegTurbo),
+        ("jpegli",        "jpegli",        JpegEncoder.Jpegli),
+    ];
+
+    public static JpegEncoder ParseJpegEncoder(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return JpegEncoder.LibjpegTurbo;
+
+        return key.Trim().ToLowerInvariant() switch
+        {
+            "jpegli" => JpegEncoder.Jpegli,
+            _ => JpegEncoder.LibjpegTurbo,
+        };
+    }
+
+    public static string ToJpegEncoderKey(JpegEncoder encoder) => encoder switch
+    {
+        JpegEncoder.Jpegli => "jpegli",
+        _ => "libjpeg-turbo",
+    };
 
     public static readonly IReadOnlyList<(string Key, string DisplayName, ExrCompression Value)> ExrCompressions =
     [

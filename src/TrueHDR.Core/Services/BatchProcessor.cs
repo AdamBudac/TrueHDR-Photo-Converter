@@ -95,6 +95,14 @@ public sealed class BatchProcessor
                 .ToList();
 
             var classifiedCopied = copiedPngs.Select(FileClassifier.Classify).ToList();
+            foreach (var item in classifiedCopied)
+            {
+                var colorInfo = PngMetadataInspector.InspectColorInfo(item.FullPath);
+                string? notice = colorInfo.GetNormalizationNotice(item.IsHdr);
+                if (!string.IsNullOrEmpty(notice))
+                    LogInfo($"Color space [{Path.GetFileName(item.FullPath)}]: {notice}");
+            }
+
             var sdrPngs = classifiedCopied.Where(c => !c.IsHdr).Select(c => c.FullPath).ToList();
             var hdrPngs = classifiedCopied.Where(c => c.IsHdr).Select(c => c.FullPath).ToList();
 

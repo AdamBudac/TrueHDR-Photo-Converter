@@ -1,0 +1,16 @@
+{
+  "name": "jpegli",
+  "version-date": "2026-11-18",
+  "description": "Google Jpegli improved JPEG encoder and decoder library (static jpegli_* C API).",
+  "homepage": "https://github.com/google/jpegli",
+  "license": "BSD-3-Clause",
+  "supports": "!uwp & !xbox",
+  "dependencies": [
+    "highway",
+    "libjpeg-turbo",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    }
+  ]
+}

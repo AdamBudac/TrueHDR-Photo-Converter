@@ -66,6 +66,10 @@ public sealed class AppSettings
     [JsonPropertyName("sdr_enabled")]
     public bool SdrEnabled { get; set; } = true;
 
+    /// <summary>Append _SDR suffix to SDR photo filenames (e.g. Image 1_SDR.jpg, Image 1_BW_SDR.jpg).</summary>
+    [JsonPropertyName("sdr_suffix_enabled")]
+    public bool SdrSuffixEnabled { get; set; } = false;
+
     [JsonPropertyName("hdr_pq_enabled")]
     public bool HdrPqEnabled { get; set; } = true;
 
@@ -99,6 +103,9 @@ public sealed class AppSettings
         ["avif"] = 85,
     };
 
+    [JsonPropertyName("jpeg_encoder")]
+    public string JpegEncoder { get; set; } = "libjpeg-turbo";
+
     [JsonPropertyName("exr_compression")]
     public string ExrCompression { get; set; } = "lj2k";
 
@@ -117,6 +124,7 @@ public sealed class AppSettings
         StartCounter = Math.Clamp(StartCounter, 0L, MaxStartCounter);
         ZeroFillMode = string.Equals(ZeroFillMode, "manual", StringComparison.OrdinalIgnoreCase) ? "manual" : "auto";
         ZeroFillDigits = Math.Clamp(ZeroFillDigits, 1, 99);
+        JpegEncoder = CodecCatalog.ToJpegEncoderKey(CodecCatalog.ParseJpegEncoder(JpegEncoder));
         ExrCompression = CodecCatalog.ToExrKey(CodecCatalog.ParseExrCompression(ExrCompression));
         ExrDwaLevel = Math.Clamp(ExrDwaLevel, 1.0f, 200.0f);
 
@@ -154,12 +162,14 @@ public sealed class AppSettings
             ZeroFillMode = ZeroFillMode,
             ZeroFillDigits = ZeroFillDigits,
             SdrEnabled = SdrEnabled,
+            SdrSuffixEnabled = SdrSuffixEnabled,
             HdrPqEnabled = HdrPqEnabled,
             HdrGmEnabled = HdrGmEnabled,
             HdrGmHfEnabled = HdrGmHfEnabled,
             LastInputDir = LastInputDir,
             CodecEnabled = new Dictionary<string, bool>(CodecEnabled, StringComparer.OrdinalIgnoreCase),
             CodecQuality = new Dictionary<string, int>(CodecQuality, StringComparer.OrdinalIgnoreCase),
+            JpegEncoder = JpegEncoder,
             ExrCompression = ExrCompression,
             ExrDwaLevel = ExrDwaLevel,
         }.Normalize();

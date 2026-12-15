@@ -51,6 +51,12 @@ public static class WinCapture {
     }
 
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    public const uint PW_RENDERFULLCONTENT = 0x00000002;
+    public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
+    public const uint SWP_SHOWWINDOW = 0x0040;
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
@@ -60,6 +66,12 @@ public static class WinCapture {
 
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
 
     [DllImport("user32.dll")]
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -99,6 +111,7 @@ zero_fill_digits=1
 
 [Processing]
 sdr_enabled=true
+sdr_suffix_enabled=false
 hdr_pq_enabled=true
 hdr_gm_enabled=true
 hdr_gm_hf_enabled=false
@@ -106,6 +119,7 @@ hdr_gm_hf_enabled=false
 [Codecs]
 jpeg_enabled=true
 jpeg_quality=95
+jpeg_encoder=libjpeg-turbo
 jpegxl_enabled=true
 jpegxl_quality=90
 heic_enabled=true
@@ -141,39 +155,74 @@ Theme=$theme
                 }
 
                 [void][WinCapture]::ShowWindow($proc.MainWindowHandle, 9) # SW_RESTORE
+                [void][WinCapture]::SetWindowPos($proc.MainWindowHandle, [WinCapture]::HWND_TOPMOST, 0, 0, 0, 0,
+                    [WinCapture]::SWP_NOMOVE -bor [WinCapture]::SWP_NOSIZE -bor [WinCapture]::SWP_SHOWWINDOW)
                 [void][WinCapture]::SetForegroundWindow($proc.MainWindowHandle)
                 Start-Sleep -Milliseconds $RenderWaitMs
 
-                $rect = New-Object WinCapture+RECT
+                $winRect = New-Object WinCapture+RECT
+                [void][WinCapture]::GetWindowRect($proc.MainWindowHandle, [ref]$winRect)
+
+                $extRect = New-Object WinCapture+RECT
                 $hr = [WinCapture]::DwmGetWindowAttribute(
                     $proc.MainWindowHandle,
                     [WinCapture]::DWMWA_EXTENDED_FRAME_BOUNDS,
-                    [ref]$rect,
-                    [System.Runtime.InteropServices.Marshal]::SizeOf($rect)
+                    [ref]$extRect,
+                    [System.Runtime.InteropServices.Marshal]::SizeOf($extRect)
                 )
                 if ($hr -ne 0) {
-                    [void][WinCapture]::GetWindowRect($proc.MainWindowHandle, [ref]$rect)
+                    $extRect = $winRect
                 }
 
-                $w = $rect.Right - $rect.Left
-                $h = $rect.Bottom - $rect.Top
-                if ($w -le 100 -or $h -le 100) {
+                $fullW = $winRect.Right - $winRect.Left
+                $fullH = $winRect.Bottom - $winRect.Top
+                $w = $extRect.Right - $extRect.Left
+                $h = $extRect.Bottom - $extRect.Top
+                if ($w -le 100 -or $h -le 100 -or $fullW -le 100 -or $fullH -le 100) {
                     throw "Invalid window bounds (${w}x${h}) for $lang/$theme."
                 }
 
-                $bmp = New-Object System.Drawing.Bitmap($w, $h)
+                $cropX = [Math]::Max(0, $extRect.Left - $winRect.Left)
+                $cropY = [Math]::Max(0, $extRect.Top - $winRect.Top)
+                $cropW = [Math]::Min($w, $fullW - $cropX)
+                $cropH = [Math]::Min($h, $fullH - $cropY)
+
+                $fullBmp = New-Object System.Drawing.Bitmap($fullW, $fullH)
                 try {
-                    $g = [System.Drawing.Graphics]::FromImage($bmp)
+                    $gFull = [System.Drawing.Graphics]::FromImage($fullBmp)
                     try {
-                        $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size, [System.Drawing.CopyPixelOperation]::SourceCopy)
+                        $hdc = $gFull.GetHdc()
+                        try {
+                            $printed = [WinCapture]::PrintWindow($proc.MainWindowHandle, $hdc, [WinCapture]::PW_RENDERFULLCONTENT)
+                        } finally {
+                            $gFull.ReleaseHdc($hdc)
+                        }
                     } finally {
-                        $g.Dispose()
+                        $gFull.Dispose()
                     }
-                    $outFile = Join-Path $outDir "screenshot-$lang-$theme.png"
-                    $bmp.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
-                    Write-Host "  Saved $outFile (${w}x${h})"
+
+                    $bmp = New-Object System.Drawing.Bitmap($cropW, $cropH)
+                    try {
+                        $g = [System.Drawing.Graphics]::FromImage($bmp)
+                        try {
+                            if ($printed) {
+                                $srcRect = New-Object System.Drawing.Rectangle($cropX, $cropY, $cropW, $cropH)
+                                $dstRect = New-Object System.Drawing.Rectangle(0, 0, $cropW, $cropH)
+                                $g.DrawImage($fullBmp, $dstRect, $srcRect, [System.Drawing.GraphicsUnit]::Pixel)
+                            } else {
+                                $g.CopyFromScreen($extRect.Left, $extRect.Top, 0, 0, $bmp.Size, [System.Drawing.CopyPixelOperation]::SourceCopy)
+                            }
+                        } finally {
+                            $g.Dispose()
+                        }
+                        $outFile = Join-Path $outDir "screenshot-$lang-$theme.png"
+                        $bmp.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
+                        Write-Host "  Saved $outFile (${cropW}x${cropH}, PrintWindow=$printed)"
+                    } finally {
+                        $bmp.Dispose()
+                    }
                 } finally {
-                    $bmp.Dispose()
+                    $fullBmp.Dispose()
                 }
             } finally {
                 if (-not $proc.HasExited) {

@@ -13,30 +13,42 @@ public class SettingsStoreTests
         Directory.CreateDirectory(tmp);
         try
         {
+            var defaults = new AppSettings();
+            Assert.False(defaults.SdrSuffixEnabled);
+            Assert.Equal("5.1.0", UpdateChecker.AppVersion);
+
             string cfgPath = Path.Combine(tmp, SettingsStore.DataCfgFileName);
             var original = new AppSettings
             {
                 Prefix = "Session",
                 SpaceAfterPrefix = true,
                 StartCounter = 5,
+                SdrSuffixEnabled = true,
                 HdrGmEnabled = true,
                 HdrGmHfEnabled = true,
+                JpegEncoder = "jpegli",
                 ExrCompression = "piz",
                 LastInputDir = tmp,
             };
             original.CodecQuality["jpeg"] = 120;  // should clamp to 100
             original.CodecQuality["avif"] = -5;   // should clamp to 0
 
+            Assert.True(original.Clone().SdrSuffixEnabled);
+
             SettingsStore.Save(original, cfgPath);
             string text = File.ReadAllText(cfgPath);
             Assert.Contains("[Renaming]", text);
             Assert.Contains("[Processing]", text);
+            Assert.Contains("sdr_suffix_enabled=true", text);
             Assert.Contains("hdr_gm_hf_enabled=true", text);
+            Assert.Contains("jpeg_encoder=jpegli", text);
 
             var loaded = SettingsStore.Load(cfgPath);
             Assert.Equal("Session", loaded.Prefix);
+            Assert.True(loaded.SdrSuffixEnabled);
             Assert.True(loaded.HdrGmEnabled);
             Assert.True(loaded.HdrGmHfEnabled);
+            Assert.Equal("jpegli", loaded.JpegEncoder);
             Assert.Equal("piz", loaded.ExrCompression);
             Assert.Equal(100, loaded.CodecQuality["jpeg"]);
             Assert.Equal(0, loaded.CodecQuality["avif"]);
@@ -92,6 +104,8 @@ public class SettingsStoreTests
             Assert.False(loaded.HdrGmEnabled);
             Assert.True(loaded.HdrGmHfEnabled);
             Assert.True(loaded.SdrEnabled);
+            Assert.False(loaded.SdrSuffixEnabled);
+            Assert.Equal("libjpeg-turbo", loaded.JpegEncoder);
         }
         finally
         {

@@ -22,6 +22,7 @@ internal sealed class WorkerRequest
     [JsonPropertyName("out")] public string OutputPath { get; set; } = "";
     [JsonPropertyName("q")] public int Quality { get; set; }
     [JsonPropertyName("dir")] public int Direction { get; set; }
+    [JsonPropertyName("jenc")] public int JpegEncoder { get; set; }
     [JsonPropertyName("comp")] public int Compression { get; set; }
     [JsonPropertyName("dwa")] public float DwaLevel { get; set; }
 }
@@ -104,7 +105,7 @@ public static class EncodeWorkerHost
         switch (req.Op)
         {
             case "sdr_jpeg":
-                engine.EncodeSdrJpeg(req.InputPath, req.OutputPath, req.Quality);
+                engine.EncodeSdrJpeg(req.InputPath, req.OutputPath, req.Quality, (JpegEncoder)req.JpegEncoder);
                 break;
             case "sdr_avif":
                 engine.EncodeSdrAvif(req.InputPath, req.OutputPath, req.Quality);
@@ -125,7 +126,7 @@ public static class EncodeWorkerHost
                 engine.EncodeHdrPqJxl(req.InputPath, req.OutputPath, req.Quality);
                 break;
             case "hdr_gm_jpeg":
-                engine.EncodeHdrGmJpeg(req.InputPath, req.SdrPath, req.OutputPath, req.Quality);
+                engine.EncodeHdrGmJpeg(req.InputPath, req.SdrPath, req.OutputPath, req.Quality, (JpegEncoder)req.JpegEncoder);
                 break;
             case "hdr_gm_avif":
                 engine.EncodeHdrGmAvif(req.InputPath, req.SdrPath, req.OutputPath, req.Quality, (GainMapDirection)req.Direction);
@@ -276,8 +277,8 @@ public sealed class OutOfProcessCodecEngine : ICodecEngine, IAbortableCodecEngin
         }
     }
 
-    public void EncodeSdrJpeg(string inputPng, string outputJpg, int quality) =>
-        Send(new WorkerRequest { Op = "sdr_jpeg", InputPath = inputPng, OutputPath = outputJpg, Quality = quality });
+    public void EncodeSdrJpeg(string inputPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo) =>
+        Send(new WorkerRequest { Op = "sdr_jpeg", InputPath = inputPng, OutputPath = outputJpg, Quality = quality, JpegEncoder = (int)encoder });
 
     public void EncodeSdrAvif(string inputPng, string outputAvif, int quality) =>
         Send(new WorkerRequest { Op = "sdr_avif", InputPath = inputPng, OutputPath = outputAvif, Quality = quality });
@@ -297,8 +298,8 @@ public sealed class OutOfProcessCodecEngine : ICodecEngine, IAbortableCodecEngin
     public void EncodeHdrPqJxl(string inputHdrPng, string outputJxl, int quality) =>
         Send(new WorkerRequest { Op = "hdr_pq_jxl", InputPath = inputHdrPng, OutputPath = outputJxl, Quality = quality });
 
-    public void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality) =>
-        Send(new WorkerRequest { Op = "hdr_gm_jpeg", InputPath = inputHdrPng, SdrPath = inputSdrPng, OutputPath = outputJpg, Quality = quality });
+    public void EncodeHdrGmJpeg(string inputHdrPng, string? inputSdrPng, string outputJpg, int quality, JpegEncoder encoder = JpegEncoder.LibjpegTurbo) =>
+        Send(new WorkerRequest { Op = "hdr_gm_jpeg", InputPath = inputHdrPng, SdrPath = inputSdrPng, OutputPath = outputJpg, Quality = quality, JpegEncoder = (int)encoder });
 
     public void EncodeHdrGmAvif(string inputHdrPng, string? inputSdrPng, string outputAvif, int quality, GainMapDirection direction) =>
         Send(new WorkerRequest { Op = "hdr_gm_avif", InputPath = inputHdrPng, SdrPath = inputSdrPng, OutputPath = outputAvif, Quality = quality, Direction = (int)direction });

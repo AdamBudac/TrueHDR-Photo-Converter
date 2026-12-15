@@ -36,16 +36,6 @@ JxlColorEncoding make_jxl_rec2020_pq_encoding() {
     return ce;
 }
 
-JxlColorEncoding make_jxl_linear_untagged_encoding() {
-    JxlColorEncoding ce{};
-    ce.color_space = JXL_COLOR_SPACE_RGB;
-    ce.white_point = JXL_WHITE_POINT_D65;
-    ce.primaries = JXL_PRIMARIES_SRGB;
-    ce.transfer_function = JXL_TRANSFER_FUNCTION_LINEAR;
-    ce.rendering_intent = JXL_RENDERING_INTENT_RELATIVE;
-    return ce;
-}
-
 void add_metadata_boxes(JxlEncoder* enc, const ImageMetadata& meta) {
     if (!meta.exif.empty()) {
         // JXL 'Exif' box begins with a 4-byte big-endian offset (0) before the TIFF header
@@ -209,13 +199,17 @@ void encode_hdr_gm_jxl_file(
     }
 
     const bool hdr_first = (direction == TRUEHDR_GM_HDR_FIRST);
-    const GainMapComputation gm = compute_iso21496_gain_map(hdr_lin_2020, *sdr_src, direction);
+    const bool half_gm = (std::clamp(quality, 0, 100) < 100);
+    const int gm_q = compute_gain_map_quality(quality);
+    const GainMapComputation gm = compute_iso21496_gain_map(hdr_lin_2020, *sdr_src, direction, half_gm);
 
-    // 1. Encode gain map pixels as a naked JXL codestream (no container boxes)
+    // 1. Encode gain map pixels as a naked JXL codestream (no container boxes).
+    //    Tag as sRGB transfer so XYB VarDCT allocates precision uniformly across [0..255] log2 gain values
+    //    (at Q=100, gm_q=100 switches automatically to lossless Modular at full 1:1 resolution).
     const std::vector<uint8_t> gm_codestream = encode_jxl_stream(
         gm.gain_map.width, gm.gain_map.height, false,
         gm.gain_map.pixels.data(), gm.gain_map.pixels.size(),
-        make_jxl_linear_untagged_encoding(), quality, false, nullptr, nullptr);
+        make_jxl_srgb_encoding(), gm_q, false, nullptr, nullptr);
 
     // 2. Serialize raw ISO 21496-1 GainMapMetadata (NO leading tmap version byte)
     const std::vector<uint8_t> iso_meta = serialize_iso21496_metadata(gm.meta, false);

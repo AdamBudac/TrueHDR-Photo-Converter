@@ -361,7 +361,9 @@ void encode_hdr_gm_heic_file(
     }
 
     const bool hdr_first = (direction == TRUEHDR_GM_HDR_FIRST);
-    const GainMapComputation gm = compute_iso21496_gain_map(hdr_lin_2020, *sdr_src, direction);
+    const bool half_gm = (std::clamp(quality, 0, 100) < 100);
+    const int gm_q = compute_gain_map_quality(quality);
+    const GainMapComputation gm = compute_iso21496_gain_map(hdr_lin_2020, *sdr_src, direction, half_gm);
     const std::vector<uint8_t> tmap_payload = serialize_iso21496_metadata(gm.meta, true);
 
     HeifCtxGuard cg(heif_context_alloc());
@@ -381,10 +383,12 @@ void encode_hdr_gm_heic_file(
     check_heif(heif_context_set_primary_image(cg.ctx, base_handle.h), "set_primary_tmap_base");
     attach_heif_exif_xmp(cg.ctx, base_handle.h, hdr_first ? hdr.meta : sdr_src->meta);
 
-    // 2. Encode hidden 8-bit 4:2:0 gain map image (unspecified primaries/transfer, BT.709 matrix, full range)
+    // 2. Encode hidden 8-bit 4:2:0 gain map image at gm_q using a dedicated x265 encoder
+    //    (leaves base encoder/quality untouched; 512x512 grid when > 512, single item when <= 512)
+    HeifEncGuard gm_enc(create_x265_encoder(cg.ctx, gm_q));
     const YUV420Image8 gm_yuv = rgb8_to_yuv420_bt709_full(gm.gain_map);
     const heif_color_profile_nclx gm_nclx = make_nclx(2, 2, 1, 1);
-    HeifHandleGuard gm_handle(encode_yuv8_into_context(cg.ctx, eg.enc, gm_yuv, gm_nclx, true));
+    HeifHandleGuard gm_handle(encode_yuv8_into_context(cg.ctx, gm_enc.enc, gm_yuv, gm_nclx, true));
 
     // 3. Link ISO/IEC 23008-12 'tmap' derived item + 'altr' entity group + 'tmap' brand
     const heif_color_profile_nclx derived_nclx =

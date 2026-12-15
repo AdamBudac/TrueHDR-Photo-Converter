@@ -62,9 +62,7 @@ public sealed class ConversionPipeline
         Action<string>? onOutputStarting = null)
     {
         var result = new ImageConversionResult { SourcePath = pngPath };
-        string stem = Path.Combine(
-            Path.GetDirectoryName(pngPath) ?? "",
-            Path.GetFileNameWithoutExtension(pngPath));
+        string stem = FileClassifier.SdrOutputStem(pngPath, settings.SdrSuffixEnabled);
 
         void RunAndTrack(string codec, string stage, string finalPath, Action<string> action)
         {
@@ -76,11 +74,12 @@ public sealed class ConversionPipeline
 
         if (settings.IsCodecEnabled("jpeg"))
         {
+            var jpegEncoder = CodecCatalog.ParseJpegEncoder(settings.JpegEncoder);
             RunAndTrack(
                 codec: "jpeg",
                 stage: "sdr_jpeg",
                 finalPath: stem + ".jpg",
-                action: tmp => _engine.EncodeSdrJpeg(pngPath, tmp, settings.GetQuality("jpeg", 95)));
+                action: tmp => _engine.EncodeSdrJpeg(pngPath, tmp, settings.GetQuality("jpeg", 95), jpegEncoder));
         }
 
         if (settings.IsCodecEnabled("jpegxl"))
@@ -173,12 +172,13 @@ public sealed class ConversionPipeline
         {
             if (settings.IsCodecEnabled("jpeg"))
             {
+                var jpegEncoder = CodecCatalog.ParseJpegEncoder(settings.JpegEncoder);
                 RunAndTrack(
                     codec: "jpeg_gm_sf",
                     stage: "hdr_gm_sf_jpeg",
                     finalPath: gmSfStem + ".jpg",
                     action: tmp => _engine.EncodeHdrGmJpeg(
-                        hdrPngPath, pairedSdrPngPath, tmp, settings.GetQuality("jpeg", 95)));
+                        hdrPngPath, pairedSdrPngPath, tmp, settings.GetQuality("jpeg", 95), jpegEncoder));
             }
 
             if (settings.IsCodecEnabled("jpegxl"))

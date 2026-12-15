@@ -5,6 +5,70 @@ Formát vychádza z [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) a p
 
 ---
 
+## [2026-12-14] — Verzia `5.1.0` (`TrueHDRCore 1.1.0`): Adaptívne 1/2 Gain Mapy, normalizácia vstupných PNG, voliteľná prípona `_SDR`, čisté SDR AVIF CICP a hybridný `clang-cl 23.1.7` + `MSVC 14.44` engine
+
+**Súbory zmenené:**
+- `native/TrueHDRCore/{CMakeLists.txt,src/common.hpp,src/color_math.hpp,src/iso21496.hpp,src/png_io.cpp,src/jpeg_encoder.cpp,src/avif_encoder.cpp,src/heic_encoder.cpp,src/jxl_encoder.cpp,src/truehdr_api.cpp,tests/core_smoke_test.cpp}` –
+  - ✅ Zvýšená verzia jadra na **`TrueHDRCore 1.1.0`** a pridaná `-Xclang -O3` optimalizácia pre `clang-cl` Release build (bez statických `/arch:AVX512`/`AVX10` príznakov).
+  - ✅ Adaptívne 3-kanálové ISO 21496-1 Gain Mapy naprieč JPEG, AVIF, HEIC (`tmap`) aj JXL (`jhgm`): pri `Q < 100` (a `min(W, H) >= 128`) sa Gain Mapa zmenší na `1/2` lineárneho rozlíšenia (`ceil(W/2) × ceil(H/2)`) cez `float32 log2` 2×2 box priemerovanie pred `min/max` normalizáciou a použije monotónnu krivku `compute_gain_map_quality(Q)` (`[80..99]→Q−10`, `[75..79]→70`, `[15..74]→Q−5`, `[10..14]→10`, `[0..9]→Q`); pri `Q = 100` ostáva plné `1:1` rozlíšenie a `Q_gm = 100` (bezstratový Modular v JXL). V JXL Gain Mapa používa `sRGB` prenosovú funkciu pre rovnomerné XYB rozloženie presnosti; v AVIF sú dlaždice bezpečne ohraničené pri zmenšenej Gain Mape `< 256 px`.
+  - ✅ Automatická normalizácia farebného priestoru vstupných PNG v `png_io.cpp`: SDR (`Display P3`, `Adobe RGB`, `ProPhoto`, `Rec.2020`, `cHRM`) → kanonický `sRGB` cez `cICP` maticu alebo 16-bit `lcms2` transformáciu (0 % réžia na sRGB/netagovaných PNG cez 6-bodový identity probe); HDR (`BT.2100 HLG` s OOTF `γ = 1.2` pri `1000 nit / 203 nit`, `Display P3 PQ`, `BT.709 PQ`) → analyticky do kanonického 16-bit `Rec.2020 PQ`.
+  - ✅ Čisté SDR AVIF v `avif_encoder.cpp` (`include_icc = false`): zapisuje výhradne `colr(nclx) 1/13/1` full range bez redundantného `colr(prof)` ICC.
+  - ✅ `libultrahdr` Scenario 4 muxovanie v `jpeg_encoder.cpp` ponechané bez zmeny.
+- `scripts/{bootstrap-tools,use-tools-env,build-all}.ps1`, `native/triplets/{clang-cl-toolchain.cmake,x64-windows-portable.cmake}`, `native/vcpkg-overlays/jpegli/CMakeLists.txt` –
+  - ✅ Pridaný prenosný `LLVM/clang-cl 23.1.7` (`lld-link`, `llvm-lib`) do `.tools/llvm/` v hybridnom zapojení s `MSVC 14.44` (`clang-cl`: `highway`, `libjxl`, `jpegli`, `aom`, `openjph`, `imath`, `libpng`, `libultrahdr`, `TrueHDRCore.dll`; `MSVC`: `openexr`, `x265`, `dav1d`, `libjpeg-turbo`, `libheif`, `libavif`, `lcms`, atď.) s čisto dynamickým runtime SIMD dispatchom (`SSE2/SSE4/AVX2/AVX3_DL/AVX3_ZEN4/AVX3_SPR/AVX10_2`).
+  - ✅ V `scripts/build-all.ps1` opravené čistenie `$distDir` pri `-Publish` (maže obsah priečinka namiesto odstránenia samotného priečinka, ak ho drží otvorený Prieskumník).
+- `src/TrueHDR.Core/{TrueHDR.Core.csproj,Models/AppSettings.cs,Services/{FileClassifier,FileRenamer,ConversionPipeline,BatchProcessor,PngMetadataInspector,SettingsStore,UpdateChecker}.cs,Cli/CliRunner.cs}`, `src/TrueHDRPhotoConverter/{TrueHDRPhotoConverter.csproj,MainWindow.xaml,MainWindow.xaml.cs,Services/LocalizationService.cs}`, `web/version.json` –
+  - ✅ Zvýšená verzia aplikácie na **`5.1.0`** (`FileVersion = 5.1.0.0`, `BundledLibraries` aktualizované na `TrueHDRCore 1.1.0`).
+  - ✅ Pridaná voliteľná prípona **`_SDR`** (`SdrSuffixEnabled`, predvolene `false`): inline zaškrtávacie pole *Pridať príponu _SDR* vedľa `SDR` v karte *SDR/HDR výstup* (EN / SK / CZ), ukladanie `sdr_suffix_enabled` v `settings_data.cfg`, CLI prepínače `--sdr-suffix` / `--no-sdr-suffix`, kanonické idempotentné poradie `_BW_SDR` (nikdy `_SDR_SDR`), rozpoznávanie existujúcich `_SDR`/`_BW_SDR`/`_SDR_BW` vstupov pri párovaní s HDR a logovanie normalizovaných farebných priestorov PNG (`PngMetadataInspector.InspectColorInfo`) v `BatchProcessor` *(náhľad názvu v sekcii Názov zobrazuje len základný vzor bez `_SDR`/`_HDR` prípon)*.
+- `tests/TrueHDR.Core.Tests/{ClassifierAndRenamerTests,SettingsStoreTests,NativeInteropPipelineTests}.cs` – Doplnené testy pre `_SDR`/`_BW_SDR` sufixy, párovanie s `_HDR`, oznámenia normalizácie PNG farebných priestorov, CLI `--sdr-suffix`/`--no-sdr-suffix`, `settings_data.cfg` round-trip a verziu `5.1.0` (celkovo 32 xUnit testov).
+- `README.md`, `AGENTS.md`, `docs/{README-SK,README-CZ,README-USER,README-USER-SK,README-USER-CZ,SPEC,TECH-STACK,README-DEVELOPER,README-AI-AGENT,IMPLEMENTATION_PLAN,RESEARCH,CHANGELOG}.md` – Synchronizácia všetkých živých dokumentov na `v5.1.0` a `TrueHDRCore 1.1.0` vrátane rozhodnutia k Ultra HDR JPEG XMP (Možnosť 0 — referenčný `libultrahdr 2.0.2` bez zásahu) a etapy 6 (bez zásahu do `docs/TODO.md`).
+- `web/{index.html,app.js,version.json}`, `web/assets/screenshot-{en,sk,cs}-{dark,light}.png`, `scripts/capture-web-screenshots.ps1` – Aktualizácia statickej webstránky na **`v5.1.0`** (`40.9 MB` ZIP) v EN / SK / CZ: doplnený hybridný `LLVM clang-cl 23.1.7 + MSVC 14.44` dynamický SIMD dispatch, voliteľný `jpegli 0.12` / `libjpeg-turbo 3.2.1`, adaptívne 1/2 Gain Mapy (`Q = 100` 1:1 bezstratové), normalizácia farebného priestoru PNG, čisté SDR AVIF `colr(nclx)`, voliteľná prípona `_SDR` a všetkých 6 čerstvých `v5.1.0` WinUI 3 screenshotov (`1266×816`, vylepšený `capture-web-screenshots.ps1` cez `PrintWindow(PW_RENDERFULLCONTENT)` nezávislý od popredia).
+
+**Detaily:**
+- ✅ `dumpbin /SYMBOLS` potvrdil odomknutie `AVX3_DL`, `AVX3_ZEN4`, `AVX3_SPR` a `AVX10_2` dynamického runtime dispatchu v `jxl.lib`, `jpegli.lib` a `hwy.lib` (pri `0` statických `/arch:AVX512`/`-march=` príznakoch v `build.ninja`, bezpečné na AVX2 CPU `i7-12700H`).
+- ✅ Reálny 24 Mpx (`6000×4000`, `Q=99`, `libjpeg-turbo`) benchmark na kópiách `temp/python konverzia Audi A7 82*.png` potvrdil dramatické zmenšenie Gain Map vrstvy bez straty vizuálnej HDR vernosti:
+  - Ultra HDR JPEG (`_HDR-GM-SF.jpg`): **`14,66 MB` → `6,19 MB`** (`5,81 MB` SDR základ + **`0,38 MB`** Gain Mapa oproti predošlým `8,85 MB` — **23,3× menšia Gain Mapa**, `-57,8 %` celkovo, `iso_app2=2`).
+  - HEIC Gain Map (`_HDR-GM-SF.heic`): **`11,35 MB` → `9,24 MB`** (`8,23 MB` SDR základ + **`1,01 MB`** Gain Mapa).
+  - AVIF Gain Map (`_HDR-GM-SF.avif`): **`4,80 MB`** (`4,71 MB` SDR základ + **`0,09 MB`** Gain Mapa); SDR AVIF čisté `colr(nclx)` (`nclx=1, prof=0`).
+  - JXL Gain Map (`_HDR-GM-SF.jxl`): **`4,66 MB`** (`4,58 MB` SDR základ + **`0,08 MB`** Gain Mapa).
+
+**Postup overenia:**
+- `vcpkg install --triplet=x64-windows-portable` + `dumpbin /SYMBOLS` na natívnych `.lib` knižniciach
+- `pwsh -File .\scripts\build-all.ps1 -Publish`
+- `dist\TrueHDRPhotoConverter\TrueHDRPhotoConverter.exe --version`, `--help` a 24 Mpx `Q=99` CLI beh (`--cli --sdr-suffix --overwrite`) na dočasných kópiách v `%TEMP%\truehdr_v510_verify\`
+
+**Overené:**
+- Hybridný `vcpkg install` (`clang-cl 23.1.7` + `MSVC 14.44`): **PASS** (exit 0) + `dumpbin /SYMBOLS` overený na `jxl.lib`, `jpegli.lib`, `hwy.lib`, `openjph.0.32.lib`, `aom.lib`, `x265-static.lib`, `dav1d.lib`, `jpeg.lib`.
+- `pwsh -File .\scripts\build-all.ps1 -Publish`: **PASS** (exit 0): `TrueHDRCore.dll` (`1.1.0`, `30,33 MB`, `clang-cl 23.1.7` + `lld-link`), `truehdr_core_test.exe` **ALL C++23 TRUEHDRCORE CODEC CHECKS PASSED** (`Caps: 0x3ff`, `SDR AVIF nclx=1 prof=0`, `Q=95 gm=320x320`, `Q=100 gm=640x640`, `HLG/P3-PQ/P3-SDR` E2E OK), `.NET 10` WinUI 3 Release x64 build **0 Warning(s), 0 Error(s)**, `xUnit` **32/32 PASSED** (`3,26 s`), publikácia `dist/TrueHDRPhotoConverter/` (**141 súborov, 113,27 MB**, `FileVersion=5.1.0.0`, `ProductVersion=5.1.0`) a ZIP `dist/TrueHDRPhotoConverter-v5.1.0-win-x64.zip` (**40,87 MB**).
+- Publikované CLI: `--version` (exit 0, `v5.1.0 | TrueHDRCore 1.1.0`), `--help` (exit 0, obsahuje `--sdr-suffix|--no-sdr-suffix` aj `--jpeg-encoder`), 24 Mpx `Q=99` CLI benchmark: **8/8 succeeded (0 recovered, 0 failed) za 142,57 s**, `AudiA7 1_SDR.avif` (`nclx=1 prof=0`), `AudiA7 1_HDR-GM-SF.jpg` (`iso_app2=2`, `6,19 MB`), dočasný priečinok po teste zmazaný.
+
+---
+
+## [2026-12-14] — Voliteľný JPEG enkodér (`libjpeg-turbo` / `jpegli`) v C++23 jadre, GUI, CLI, konfigurácii a návodoch
+
+**Súbory zmenené:**
+- `native/vcpkg-overlays/jpegli/{vcpkg.json,portfile.cmake,CMakeLists.txt}`, `native/vcpkg.json` – Pridaný vlastný `vcpkg` overlay port pre samostatný repozitár `google/jpegli` (commit `c7d342c25d`, keďže od `libjxl 0.13.0` bol `jpegli` oddelený). Kompiluje statickú knižnicu `jpegli.lib` s jeho vlastným `jpegli_*` C API a rovnakým `<jpeglib.h>` (`JPEG_LIB_VERSION=62`) ABI ako `libjpeg-turbo` (nulová kolízia symbolov), linkovanú na `highway` s AVX2/AVX3_DL/SSE4 SIMD.
+- `native/TrueHDRCore/{CMakeLists.txt,include/truehdr_core.h,src/common.hpp,src/jpeg_encoder.cpp,src/truehdr_api.cpp,tests/core_smoke_test.cpp}` – Pridaný enum `truehdr_jpeg_encoder_t` (`TRUEHDR_JPEG_LIBJPEG_TURBO = 0`, `TRUEHDR_JPEG_JPEGLI = 1`), spätne kompatibilné C ABI funkcie `truehdr_encode_sdr_jpeg_ex` a `truehdr_encode_hdr_gm_jpeg_ex`, rozšírený bitmask schopností (`0x3FF`, bit 9 = `JPEGLI`) a podpora `jpegli` (strict 8-bit `4:2:0` sRGB `SOF0` Baseline, `jpegli_set_progressive_level(0)`, `optimize_coding = TRUE`, 2-DQT `jpegli_set_quality`, zachované ICC/EXIF/XMP) pre SDR JPEG aj obe vrstvy Ultra HDR JPEG.
+- `src/TrueHDR.Core/{Models/CodecInfo.cs,Models/AppSettings.cs,Services/SettingsStore.cs,Services/NativeCodecBridge.cs,Services/OutOfProcessCodecEngine.cs,Services/ConversionPipeline.cs,Cli/CliRunner.cs}` – Pridaný enum `JpegEncoder`, nastavenie `jpeg_encoder` v `settings_data.cfg` (predvolene `libjpeg-turbo`), prenos cez `[LibraryImport]` aj `--worker-loop` IPC (`jenc`) a CLI prepínač `--jpeg-encoder libjpeg-turbo|jpegli`.
+- `src/TrueHDRPhotoConverter/{MainWindow.xaml,MainWindow.xaml.cs,Services/LocalizationService.cs}` – Pridaný `ComboBox` (`libjpeg-turbo` / `jpegli`, predvolený `libjpeg-turbo`) priamo vedľa poľa kvality JPEG s hover mouse-wheel podporou, lokalizovaným tooltipom, položkou `jpegli` v okne *O aplikácii* a rozšíreným návodom výberu kodeku v *Pomocníkovi* (EN / SK / CZ).
+- `tests/TrueHDR.Core.Tests/{SettingsStoreTests.cs,NativeInteropPipelineTests.cs}` – Doplnené testy ukladania/načítania `jpeg_encoder` (vrátane fallbacku `libjpeg-turbo` pri staršom konfigu), schopností `0x3FF` a end-to-end konverzie SDR + Ultra HDR JPEG cez `jpegli`.
+- `README.md`, `docs/{README-SK,README-CZ,README-USER,README-USER-SK,README-USER-CZ,SPEC,TECH-STACK,README-DEVELOPER,README-AI-AGENT,CHANGELOG}.md` – Doplnený praktický návod výberu kodeku a JPEG enkodéra (`libjpeg-turbo` vs `jpegli` – banding na hladkých prechodoch vs menšie súbory na textúrovaných scénach) a aktualizovaný tech stack.
+
+**Detaily:**
+- ✅ Overený bezkolízny statický build `jpegli.lib` + `jpeg.lib` s rovnakým `JPEG_LIB_VERSION=62` ABI.
+- ✅ Porovnávací benchmark na 24 Mpx SDR PNG (`temp/jpegli-vs-libjpeg-turbo/`, Q90/95/98/99) potvrdil porovnateľnú rýchlosť (`~0–25 %`) a o `22–31 %` menšie súbory `jpegli`, no vizuálne silnejší banding na hladkých prechodoch; preto ostáva predvoleným enkodérom `libjpeg-turbo` s voliteľným prepnutím na `jpegli` podľa typu fotky.
+
+**Postup overenia:**
+- `vcpkg install --triplet=x64-windows-portable ...` (49/49 balíkov vrátane `jpegli`)
+- `pwsh -File .\scripts\build-all.ps1`
+- `TrueHDRPhotoConverter.exe --version` a `--help`
+
+**Overené:**
+- `vcpkg install`: **49/49 PASS** (vrátane `jpegli:x64-windows-portable@2026-11-18`)
+- `scripts/build-all.ps1 -Publish`: `TrueHDRCore.dll` **PASS**, `truehdr_core_test.exe` **ALL C++23 TRUEHDRCORE CODEC CHECKS PASSED** (`Caps: 0x3ff`, `sdr_jpegli.jpg` `sof0=1 sof2=0`, `hdr_gm_jpegli.jpg` `ISO_APP2_total=2`), `.NET 10` WinUI 3 build **0 Warning(s), 0 Error(s)**, `xUnit` **19/19 PASSED**, publikácia `dist/TrueHDRPhotoConverter/` (141 súborov, 113,03 MB) a ZIP `dist/TrueHDRPhotoConverter-v5.0.0-win-x64.zip` (41,72 MB) + overenie `--version`/`--help` na publikovanom EXE.
+
+---
+
 ## [2026-12-04] — Statická webstránka (`web/`) a GitHub Actions nasadenie na GitHub Pages + automatický Release ZIP
 
 **Súbory zmenené:**

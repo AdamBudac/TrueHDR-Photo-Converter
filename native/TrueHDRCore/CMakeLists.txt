@@ -8,6 +8,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     add_compile_options(/W3 /utf-8 /EHsc /bigobj)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # Use LLVM -O3 in Release under clang-cl without static /arch:AVX512 or /arch:AVX10 flags
+        # (all SIMD codecs dispatch dynamically at runtime for safe x64 portability).
+        add_compile_options("$<$<CONFIG:Release>:SHELL:-Xclang -O3>")
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -24,6 +29,9 @@ find_package(Imath CONFIG REQUIRED)
 # libjxl & lcms2 via pkg-config or direct find_library (vcpkg installs clean static libs)
 find_path(LCMS2_INCLUDE_DIR lcms2.h REQUIRED)
 find_library(LCMS2_LIBRARY NAMES lcms2 REQUIRED)
+
+find_path(JPEGLI_INCLUDE_DIR jpegli/encode.h REQUIRED)
+find_library(JPEGLI_LIBRARY NAMES jpegli REQUIRED)
 
 find_path(JXL_INCLUDE_DIR jxl/encode.h REQUIRED)
 find_library(JXL_LIBRARY NAMES jxl REQUIRED)
@@ -82,6 +90,7 @@ target_include_directories(TrueHDRCore
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
         "${LCMS2_INCLUDE_DIR}"
+        "${JPEGLI_INCLUDE_DIR}"
         "${JXL_INCLUDE_DIR}"
         "${libultrahdr_SOURCE_DIR}"
 )
@@ -102,6 +111,7 @@ target_link_libraries(TrueHDRCore PRIVATE
     PNG::PNG
     libjpeg-turbo::turbojpeg-static
     libjpeg-turbo::jpeg-static
+    ${JPEGLI_LIBRARY}
     avif
     heif
     OpenEXR::OpenEXR
@@ -126,7 +136,10 @@ endif()
 # Native C++23 verification test binary
 # ---------------------------------------------------------------------------
 add_executable(truehdr_core_test tests/core_smoke_test.cpp)
-target_include_directories(truehdr_core_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(truehdr_core_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 target_link_libraries(truehdr_core_test PRIVATE
     TrueHDRCore
     PNG::PNG

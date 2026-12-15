@@ -348,8 +348,14 @@
 
                                     <Grid ColumnDefinitions="175,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="12">
                                         <CheckBox x:Name="JpegCheck" Grid.Row="0" Grid.Column="0" Content="JPEG" IsChecked="True" VerticalAlignment="Center" />
-                                        <TextBox x:Name="JpegQualityBox" Grid.Row="0" Grid.Column="1" Text="95" MaxLength="3"
-                                                 HorizontalAlignment="Stretch" KeyDown="OnInputBoxKeyDown" />
+                                        <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,*" ColumnSpacing="10">
+                                            <TextBox x:Name="JpegQualityBox" Grid.Column="0" Text="95" MaxLength="3"
+                                                     HorizontalAlignment="Stretch" KeyDown="OnInputBoxKeyDown" />
+                                            <ComboBox x:Name="JpegEncoderCombo" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0">
+                                                <ComboBoxItem x:Name="JpegEncTurboItem" Content="libjpeg-turbo" Tag="libjpeg-turbo" />
+                                                <ComboBoxItem x:Name="JpegEncJpegliItem" Content="jpegli" Tag="jpegli" />
+                                            </ComboBox>
+                                        </Grid>
 
                                         <CheckBox x:Name="JxlCheck" Grid.Row="1" Grid.Column="0" Content="JPEG XL" IsChecked="True" VerticalAlignment="Center" />
                                         <TextBox x:Name="JxlQualityBox" Grid.Row="1" Grid.Column="1" Text="90" MaxLength="3"
@@ -378,7 +384,11 @@
                                     <TextBlock x:Name="SecSdrHdrTitle" Text="SDR/HDR output" Style="{StaticResource SubtitleTextBlockStyle}" />
 
                                     <StackPanel Spacing="10">
-                                        <CheckBox x:Name="SdrCheck" Content="SDR" IsChecked="True" />
+                                        <Grid ColumnDefinitions="175,*" ColumnSpacing="12">
+                                            <CheckBox x:Name="SdrCheck" Grid.Column="0" Content="SDR" IsChecked="True" VerticalAlignment="Center" />
+                                            <CheckBox x:Name="SdrSuffixCheck" Grid.Column="1" Content="Add _SDR suffix" IsChecked="False"
+                                                      VerticalAlignment="Center" />
+                                        </Grid>
                                         <CheckBox x:Name="HdrPqCheck" Content="HDR/PQ" IsChecked="True" />
                                         <CheckBox x:Name="HdrGmSfCheck" Content="HDR/GainMap (SDR First)" IsChecked="True" />
                                         <CheckBox x:Name="HdrGmHfCheck" Content="HDR/GainMap (HDR First)" IsChecked="False" />

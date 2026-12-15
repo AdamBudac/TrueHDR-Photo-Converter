@@ -12,8 +12,17 @@ public class ClassifierAndRenamerTests
     [Theory]
     [InlineData("DSC001.png", "DSC001", false, false, "")]
     [InlineData("DSC001-2.png", "DSC001-2", false, false, "")]
+    [InlineData("DSC001_SDR.png", "DSC001", false, false, "")]
+    [InlineData("DSC001_sdr.png", "DSC001", false, false, "")]
+    [InlineData("DSC001-2_SDR.png", "DSC001-2", false, false, "")]
     [InlineData("DSC001_BW.png", "DSC001", false, true, "_BW")]
     [InlineData("DSC001_bw.png", "DSC001", false, true, "_BW")]
+    [InlineData("DSC001_BW_SDR.png", "DSC001", false, true, "_BW")]
+    [InlineData("DSC001_SDR_BW.png", "DSC001", false, true, "_BW")]
+    [InlineData("DSC001_bw_sdr.png", "DSC001", false, true, "_BW")]
+    [InlineData("_SDR.png", "_SDR", false, false, "")]
+    [InlineData("SDR.png", "SDR", false, false, "")]
+    [InlineData("My_SDR_Photo.png", "My_SDR_Photo", false, false, "")]
     [InlineData("DSC001_HDR.png", "DSC001", true, false, "_HDR")]
     [InlineData("DSC001_hdr.png", "DSC001", true, false, "_HDR")]
     [InlineData("DSC001-2_HDR.png", "DSC001-2", true, false, "_HDR")]
@@ -50,6 +59,110 @@ public class ClassifierAndRenamerTests
         Assert.EndsWith("Photo 01_HDR-PQ", FileClassifier.HdrOutputStem(@"C:\x\Photo 01_HDR.png", "HDR-PQ"));
         Assert.EndsWith("Photo 01_BW_HDR-GM", FileClassifier.HdrOutputStem(@"C:\x\Photo 01_HDR_BW.png", "HDR-GM"));
         Assert.EndsWith("Photo 01_BW_HDR", FileClassifier.HdrOutputStem(@"C:\x\Photo 01_BW_HDR.png", "HDR"));
+    }
+
+    [Fact]
+    public void SdrOutputStem_And_GetTargetSuffix_MirrorHdrPositionAndAreIdempotent()
+    {
+        // GetTargetSuffix matrix (4 combinations x OFF/ON)
+        var sdrColor = FileClassifier.Classify(@"C:\x\Photo 01.png");
+        var sdrBw = FileClassifier.Classify(@"C:\x\Photo 01_BW.png");
+        var hdrColor = FileClassifier.Classify(@"C:\x\Photo 01_HDR.png");
+        var hdrBw = FileClassifier.Classify(@"C:\x\Photo 01_BW_HDR.png");
+
+        Assert.Equal("", FileClassifier.GetTargetSuffix(sdrColor, addSdrSuffix: false));
+        Assert.Equal("_SDR", FileClassifier.GetTargetSuffix(sdrColor, addSdrSuffix: true));
+        Assert.Equal("_BW", FileClassifier.GetTargetSuffix(sdrBw, addSdrSuffix: false));
+        Assert.Equal("_BW_SDR", FileClassifier.GetTargetSuffix(sdrBw, addSdrSuffix: true));
+        Assert.Equal("_HDR", FileClassifier.GetTargetSuffix(hdrColor, addSdrSuffix: false));
+        Assert.Equal("_HDR", FileClassifier.GetTargetSuffix(hdrColor, addSdrSuffix: true));
+        Assert.Equal("_BW_HDR", FileClassifier.GetTargetSuffix(hdrBw, addSdrSuffix: false));
+        Assert.Equal("_BW_HDR", FileClassifier.GetTargetSuffix(hdrBw, addSdrSuffix: true));
+
+        // SdrOutputStem with addSdrSuffix=false preserves existing stem verbatim
+        Assert.EndsWith("Photo 01", FileClassifier.SdrOutputStem(@"C:\x\Photo 01.png", addSdrSuffix: false));
+        Assert.EndsWith("Photo 01_BW", FileClassifier.SdrOutputStem(@"C:\x\Photo 01_BW.png", addSdrSuffix: false));
+        Assert.EndsWith("Photo 01_SDR", FileClassifier.SdrOutputStem(@"C:\x\Photo 01_SDR.png", addSdrSuffix: false));
+
+        // SdrOutputStem with addSdrSuffix=true places _BW before _SDR and never duplicates _SDR
+        Assert.EndsWith("Photo 01_SDR", FileClassifier.SdrOutputStem(@"C:\x\Photo 01.png", addSdrSuffix: true));
+        Assert.EndsWith("Photo 01_SDR", FileClassifier.SdrOutputStem(@"C:\x\Photo 01_SDR.png", addSdrSuffix: true));
+        Assert.EndsWith("Photo 01_BW_SDR", FileClassifier.SdrOutputStem(@"C:\x\Photo 01_BW.png", addSdrSuffix: true));
+        Assert.EndsWith("Photo 01_BW_SDR", FileClassifier.SdrOutputStem(@"C:\x\Photo 01_BW_SDR.png", addSdrSuffix: true));
+        Assert.EndsWith("Photo 01_BW_SDR", FileClassifier.SdrOutputStem(@"C:\x\Photo 01_SDR_BW.png", addSdrSuffix: true));
+    }
+
+    [Fact]
+    public void FindPairedSdrPng_PairsSdrAndBwSdrSuffixedCompanions()
+    {
+        string[] candidates =
+        [
+            @"C:\out\Auto 1_SDR.png",
+            @"C:\out\Auto 1_BW_SDR.png",
+            @"C:\out\Shot_SDR_BW.png",
+        ];
+
+        Assert.Equal(@"C:\out\Auto 1_SDR.png", FileClassifier.FindPairedSdrPng(@"C:\out\Auto 1_HDR.png", candidates));
+        Assert.Equal(@"C:\out\Auto 1_BW_SDR.png", FileClassifier.FindPairedSdrPng(@"C:\out\Auto 1_BW_HDR.png", candidates));
+        Assert.Equal(@"C:\out\Shot_SDR_BW.png", FileClassifier.FindPairedSdrPng(@"C:\out\Shot_HDR_BW.png", candidates));
+        Assert.Null(FileClassifier.FindPairedSdrPng(@"C:\out\Shot_HDR.png", candidates)); // B&W SDR must not pair with Color HDR
+    }
+
+    [Fact]
+    public void RenamePlan_SdrSuffixEnabled_AppendsSdrAndGroupsExistingSdrInputs()
+    {
+        var files = new[]
+        {
+            FileClassifier.Classify(@"C:\in\ShotA.png"),
+            FileClassifier.Classify(@"C:\in\ShotA_HDR.png"),
+            FileClassifier.Classify(@"C:\in\ShotA_BW.png"),
+            FileClassifier.Classify(@"C:\in\ShotA_HDR_BW.png"),
+        };
+
+        var settings = new AppSettings
+        {
+            RenameEnabled = true,
+            Prefix = "Auto",
+            SpaceAfterPrefix = true,
+            StartCounter = 23,
+            SdrSuffixEnabled = true,
+        };
+        var plan = FileRenamer.BuildRenamePlan(files, @"C:\in\output", settings);
+
+        Assert.Equal("Auto 23_SDR.png", Path.GetFileName(plan[0].TargetPath));
+        Assert.Equal("Auto 23_HDR.png", Path.GetFileName(plan[1].TargetPath));
+        Assert.Equal("Auto 23_BW_SDR.png", Path.GetFileName(plan[2].TargetPath));
+        Assert.Equal("Auto 23_BW_HDR.png", Path.GetFileName(plan[3].TargetPath));
+
+        // Existing _SDR / _BW_SDR inputs stay in the SAME group as _HDR / _BW_HDR and never double-suffix
+        var existingSdrFiles = new[]
+        {
+            FileClassifier.Classify(@"C:\in\ShotB_SDR.png"),
+            FileClassifier.Classify(@"C:\in\ShotB_HDR.png"),
+            FileClassifier.Classify(@"C:\in\ShotB_BW_SDR.png"),
+            FileClassifier.Classify(@"C:\in\ShotB_BW_HDR.png"),
+        };
+        var planExistingOn = FileRenamer.BuildRenamePlan(existingSdrFiles, @"C:\in\output", settings);
+        Assert.Equal("Auto 23_SDR.png", Path.GetFileName(planExistingOn[0].TargetPath));
+        Assert.Equal("Auto 23_HDR.png", Path.GetFileName(planExistingOn[1].TargetPath));
+        Assert.Equal("Auto 23_BW_SDR.png", Path.GetFileName(planExistingOn[2].TargetPath));
+        Assert.Equal("Auto 23_BW_HDR.png", Path.GetFileName(planExistingOn[3].TargetPath));
+
+        settings.SdrSuffixEnabled = false;
+        var planExistingOff = FileRenamer.BuildRenamePlan(existingSdrFiles, @"C:\in\output", settings);
+        Assert.Equal("Auto 23.png", Path.GetFileName(planExistingOff[0].TargetPath));
+        Assert.Equal("Auto 23_HDR.png", Path.GetFileName(planExistingOff[1].TargetPath));
+        Assert.Equal("Auto 23_BW.png", Path.GetFileName(planExistingOff[2].TargetPath));
+        Assert.Equal("Auto 23_BW_HDR.png", Path.GetFileName(planExistingOff[3].TargetPath));
+
+        // When RenameEnabled=false and SdrSuffixEnabled=true, copied PNG keeps original filename
+        settings.RenameEnabled = false;
+        settings.SdrSuffixEnabled = true;
+        var planNoRename = FileRenamer.BuildRenamePlan(files, @"C:\in\output", settings);
+        Assert.Equal("ShotA.png", Path.GetFileName(planNoRename[0].TargetPath));
+        Assert.Equal("ShotA_HDR.png", Path.GetFileName(planNoRename[1].TargetPath));
+        Assert.Equal("ShotA_BW.png", Path.GetFileName(planNoRename[2].TargetPath));
+        Assert.Equal("ShotA_HDR_BW.png", Path.GetFileName(planNoRename[3].TargetPath));
     }
 
     [Fact]
@@ -171,6 +284,44 @@ public class ClassifierAndRenamerTests
             var c7 = FileClassifier.Classify(strippedSdr);
             Assert.False(c7.IsHdr);
             Assert.Equal("", c7.Suffix);
+
+            // 7. Explicit HDR metadata wins over misleading _SDR filename and avoids colliding with paired HDR base
+            string fakeSdrPq = Path.Combine(tmp, "Misnamed_SDR.png");
+            WriteMinimalPng(fakeSdrPq, [("cICP", [9, 16, 0, 1])]);
+            var c8 = FileClassifier.Classify(fakeSdrPq);
+            Assert.True(c8.IsHdr);
+            Assert.Equal("_HDR", c8.Suffix);
+            Assert.Equal("Misnamed_SDR", c8.NormalizedBase);
+
+            // 8. Structured InspectColorInfo notices for non-canonical PNG color spaces vs canonical spaces
+            var canonicalHdrInfo = PngMetadataInspector.InspectColorInfo(hdrNoSuffix);
+            Assert.Equal((byte)9, canonicalHdrInfo.EffectivePrimaries);
+            Assert.Equal((byte)16, canonicalHdrInfo.EffectiveTransfer);
+            Assert.Null(canonicalHdrInfo.GetNormalizationNotice(effectiveIsHdr: true));
+
+            var hlgInfo = PngMetadataInspector.InspectColorInfo(hdrBwNoHdrSuffix);
+            Assert.Contains("HLG", hlgInfo.GetNormalizationNotice(effectiveIsHdr: true));
+
+            string p3Pq = Path.Combine(tmp, "P3Pq.png");
+            WriteMinimalPng(p3Pq, [("cICP", [12, 16, 0, 1])]);
+            var p3PqInfo = PngMetadataInspector.InspectColorInfo(p3Pq);
+            Assert.True(p3PqInfo.IsHdr);
+            Assert.Contains("Display P3 PQ", p3PqInfo.GetNormalizationNotice(effectiveIsHdr: true));
+
+            string p3Sdr = Path.Combine(tmp, "P3Sdr.png");
+            WriteMinimalPng(p3Sdr, [("cICP", [12, 13, 0, 1])]);
+            var p3SdrInfo = PngMetadataInspector.InspectColorInfo(p3Sdr);
+            Assert.False(p3SdrInfo.IsHdr);
+            Assert.Contains("Display P3 SDR", p3SdrInfo.GetNormalizationNotice(effectiveIsHdr: false));
+
+            string adobeRgbSdr = Path.Combine(tmp, "AdobeRgb.png");
+            WriteMinimalPng(adobeRgbSdr, [("iCCP", BuildIccpPayload("Adobe RGB (1998)", [0, 1, 2, 3]))]);
+            var adobeInfo = PngMetadataInspector.InspectColorInfo(adobeRgbSdr);
+            Assert.False(adobeInfo.IsHdr);
+            Assert.Contains("Adobe RGB", adobeInfo.GetNormalizationNotice(effectiveIsHdr: false));
+
+            var srgbInfo = PngMetadataInspector.InspectColorInfo(fakeHdrSrgb);
+            Assert.Null(srgbInfo.GetNormalizationNotice(effectiveIsHdr: false));
         }
         finally
         {

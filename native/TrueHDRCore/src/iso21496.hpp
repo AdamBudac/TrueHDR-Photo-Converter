@@ -33,13 +33,34 @@ struct GainMapComputation {
     float hdr_peak_linear = 1.01f;  // linear peak relative to 203 nits
 };
 
+// Monotonic Gain Map quality offset curve shared across all 4 Gain Map codecs:
+//   - Q == 100   -> 100 (preserves 1:1 full resolution + lossless/maximum fidelity)
+//   - Q [80..99] -> Q - 10 (99->89, 95->85, 90->80, 80->70)
+//   - Q [75..79] -> 70     (smooth monotonic plateau: X = 9, 8, 7, 6, 5)
+//   - Q [15..74] -> Q - 5  (74->69 .. 15->10)
+//   - Q [10..14] -> 10     (smooth monotonic plateau: X = 4, 3, 2, 1, 0)
+//   - Q [0..9]   -> Q      (X = 0)
+inline int compute_gain_map_quality(int photo_quality) {
+    const int q = std::clamp(photo_quality, 0, 100);
+    if (q == 100) return 100;
+    if (q >= 80) return q - 10;
+    if (q >= 75) return 70;
+    if (q >= 15) return q - 5;
+    if (q >= 10) return 10;
+    return q;
+}
+
 // Shared ISO 21496-1 Gain Map engine used uniformly by JPEG, AVIF, HEIC, and JXL.
 // Always works in Rec.2020 linear light (1.0 == 203 nits) so full Rec.2020 highlights
 // outside sRGB are faithfully preserved. Supports both SDR-first and Adobe HDR-first!
+// When downscale_half is true (photo quality < 100) and min(w, h) >= 128, computes log2
+// gain at full resolution first, then applies a 2x2 Box/Area filter in float32 log2
+// space to ceil(w/2) x ceil(h/2) BEFORE min/max normalization and 8-bit quantization.
 inline GainMapComputation compute_iso21496_gain_map(
     const std::vector<float>& hdr_lin_2020,
     const ImageRGB8& sdr_srgb8,
-    truehdr_gm_direction_t direction) {
+    truehdr_gm_direction_t direction,
+    bool downscale_half = false) {
     const uint32_t w = sdr_srgb8.width;
     const uint32_t h = sdr_srgb8.height;
     const size_t npix = static_cast<size_t>(w) * h;
@@ -47,15 +68,6 @@ inline GainMapComputation compute_iso21496_gain_map(
 
     std::vector<float> log_gain(npix * 3);
     float peak_lin = 205.0f / kSdrWhiteNits;
-    std::array<float, 3> min_ev{
-        std::numeric_limits<float>::infinity(),
-        std::numeric_limits<float>::infinity(),
-        std::numeric_limits<float>::infinity()};
-    std::array<float, 3> max_ev{
-        -std::numeric_limits<float>::infinity(),
-        -std::numeric_limits<float>::infinity(),
-        -std::numeric_limits<float>::infinity()};
-
     const bool hdr_first = (direction == TRUEHDR_GM_HDR_FIRST);
 
     for (size_t i = 0; i < npix; ++i) {
@@ -76,8 +88,59 @@ inline GainMapComputation compute_iso21496_gain_map(
             // ISO 21496-1: gain = log2((alternate + alt_offset) / (base + base_offset))
             const float base_v = hdr_first ? hdr2[c] : sdr2[c];
             const float alt_v = hdr_first ? sdr2[c] : hdr2[c];
-            const float lg = std::log2((alt_v + kGainMapOffset) / (base_v + kGainMapOffset));
-            log_gain[3 * i + c] = lg;
+            log_gain[3 * i + c] = std::log2((alt_v + kGainMapOffset) / (base_v + kGainMapOffset));
+        }
+    }
+
+    // Optional 1/2 linear downscale (1/4 total pixels) using 2x2 Box/Area filter in float32 log2 space.
+    // Skip downscaling when min(w, h) < 128 so worst-case odd/even aspect delta stays < 0.78% (< libultrahdr's 1%).
+    uint32_t gm_w = w;
+    uint32_t gm_h = h;
+    const bool do_half = downscale_half && (std::min(w, h) >= 128u);
+    if (do_half) {
+        gm_w = (w + 1u) / 2u;  // ceil(w / 2)
+        gm_h = (h + 1u) / 2u;  // ceil(h / 2)
+        std::vector<float> down_log(static_cast<size_t>(gm_w) * gm_h * 3);
+        for (uint32_t dy = 0; dy < gm_h; ++dy) {
+            const uint32_t sy0 = dy * 2u;
+            const uint32_t sy_end = std::min(sy0 + 2u, h);
+            for (uint32_t dx = 0; dx < gm_w; ++dx) {
+                const uint32_t sx0 = dx * 2u;
+                const uint32_t sx_end = std::min(sx0 + 2u, w);
+                const float inv_count = 1.0f / static_cast<float>((sy_end - sy0) * (sx_end - sx0));
+                float sum0 = 0.0f, sum1 = 0.0f, sum2 = 0.0f;
+                for (uint32_t sy = sy0; sy < sy_end; ++sy) {
+                    const size_t row_off = static_cast<size_t>(sy) * w;
+                    for (uint32_t sx = sx0; sx < sx_end; ++sx) {
+                        const size_t sidx = (row_off + sx) * 3;
+                        sum0 += log_gain[sidx + 0];
+                        sum1 += log_gain[sidx + 1];
+                        sum2 += log_gain[sidx + 2];
+                    }
+                }
+                const size_t didx = (static_cast<size_t>(dy) * gm_w + dx) * 3;
+                down_log[didx + 0] = sum0 * inv_count;
+                down_log[didx + 1] = sum1 * inv_count;
+                down_log[didx + 2] = sum2 * inv_count;
+            }
+        }
+        log_gain = std::move(down_log);
+    }
+
+    const size_t gm_npix = static_cast<size_t>(gm_w) * gm_h;
+    std::array<float, 3> min_ev{
+        std::numeric_limits<float>::infinity(),
+        std::numeric_limits<float>::infinity(),
+        std::numeric_limits<float>::infinity()};
+    std::array<float, 3> max_ev{
+        -std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity()};
+
+    // Compute min/max AFTER downsampling so 1-px dark-noise outliers don't waste 8-bit dynamic range
+    for (size_t i = 0; i < gm_npix; ++i) {
+        for (int c = 0; c < 3; ++c) {
+            const float lg = log_gain[3 * i + c];
             if (lg < min_ev[c]) min_ev[c] = lg;
             if (lg > max_ev[c]) max_ev[c] = lg;
         }
@@ -93,9 +156,9 @@ inline GainMapComputation compute_iso21496_gain_map(
 
     GainMapComputation out;
     out.hdr_peak_linear = peak_lin;
-    out.gain_map.width = w;
-    out.gain_map.height = h;
-    out.gain_map.pixels.resize(npix * 3);
+    out.gain_map.width = gm_w;
+    out.gain_map.height = gm_h;
+    out.gain_map.pixels.resize(gm_npix * 3);
 
     const std::array<float, 3> inv_span{
         1.0f / (max_ev[0] - min_ev[0]),
@@ -103,7 +166,7 @@ inline GainMapComputation compute_iso21496_gain_map(
         1.0f / (max_ev[2] - min_ev[2]),
     };
 
-    for (size_t i = 0; i < npix; ++i) {
+    for (size_t i = 0; i < gm_npix; ++i) {
         for (int c = 0; c < 3; ++c) {
             float n = (log_gain[3 * i + c] - min_ev[c]) * inv_span[c];
             out.gain_map.pixels[3 * i + c] =

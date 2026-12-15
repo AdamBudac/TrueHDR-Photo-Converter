@@ -144,6 +144,7 @@ public sealed class LocalizationService
             ["Preview_Format"] = "Preview: {0}",
 
             ["Codec_Jpeg"] = "JPEG",
+            ["Tip_JpegEncoder"] = "JPEG encoder for SDR JPEG and Ultra HDR JPEG (8-bit 4:2:0 sRGB Baseline + optimized Huffman):\n• libjpeg-turbo (default): cleanest smooth gradients (sky, studio backdrops, glossy paint) with minimal banding.\n• jpegli: ~20–30% smaller files with strong detail/chroma retention on textured photos, but may introduce stronger banding in smooth gradients.",
             ["Codec_Jxl"] = "JPEG XL",
             ["Codec_Heic"] = "HEIC",
             ["Codec_Avif"] = "AVIF",
@@ -165,6 +166,8 @@ public sealed class LocalizationService
             ["Exr_lj2k"] = "LJ2K (Lossy HTJ2K)",
 
             ["Mode_Sdr"] = "SDR",
+            ["Chk_SdrSuffix"] = "Add _SDR suffix",
+            ["Tip_SdrSuffix"] = "Append _SDR to SDR filenames at the same position as _HDR (e.g. Image 1_SDR.jpg, Image 1_BW_SDR.jpg). Works with renaming enabled or disabled and never duplicates an existing _SDR suffix.",
             ["Mode_HdrPq"] = "HDR/PQ",
             ["Mode_HdrGmSf"] = "HDR/GainMap (SDR First)",
             ["Mode_HdrGmHf"] = "HDR/GainMap (HDR First)",
@@ -250,23 +253,24 @@ public sealed class LocalizationService
             ["Help_Title"] = "Help & Usage Guide",
             ["Help_QuickStartTitle"] = "Quick Start & Non-Destructive Workflow",
             ["Help_QuickStartBody"] =
-                "1. Click 'Select image directory' to pick a folder with exported SDR 8-bit PNG and/or HDR 16-bit Rec.2020 PQ PNG photos.\n" +
-                "2. Configure renaming (Prefix, Add space, Counter, Zerofill), select desired codecs and quality, and choose SDR/HDR output modes. Hover over any numeric field or dropdown and use the mouse wheel to adjust values quickly.\n" +
-                "3. Click 'Process images'. Original files are never modified — all renamed copies, converted outputs, and logs (logging.log, rename.log, errors.log) are saved inside the output/ subfolder.\n" +
-                "4. SDR vs HDR PNG files are detected automatically from real PNG color metadata first (cICP PQ/HLG, ICC cicp/PQ/HLG profile, cLLI/mDCV), falling back to filename suffix (_HDR) when color metadata is absent. Black & White sorting uses _BW (_BW, _BW_HDR, _HDR_BW).",
+                "1. Click 'Select image directory' to pick a folder with exported SDR 8-bit PNG and/or HDR 16-bit Rec.2020 PQ/HLG PNG photos.\n" +
+                "2. Configure renaming (Prefix, Add space, Counter, Zerofill), select desired codecs and quality, and choose SDR/HDR output modes (including optional _SDR suffix). Hover over any numeric field or dropdown and use the mouse wheel to adjust values quickly.\n" +
+                "3. Click 'Process images'. Original files are never modified — all renamed copies and converted outputs are saved inside the output/ subfolder (run logs are stored in the settings logs/ directory).\n" +
+                "4. SDR vs HDR PNG files are detected automatically from real PNG color metadata first (cICP PQ/HLG, ICC cicp/PQ/HLG profile, cLLI/mDCV), falling back to filename suffix (_HDR) when color metadata is absent. Non-canonical PNG spaces (Display P3 / Adobe RGB SDR, HLG / Display P3 PQ HDR) are normalized automatically to sRGB / Rec.2020 PQ. Black & White sorting uses _BW (_BW, _BW_SDR, _BW_HDR, _HDR_BW) and existing _SDR suffixes are recognized for pairing.",
             ["Help_SuffixTitle"] = "Output File Naming & Suffixes",
             ["Help_SuffixBody"] =
-                "• SDR (JPEG, JPEG XL, HEIC, AVIF): no extra suffix (e.g. Image 1.jpg, Image 1_BW.avif)\n" +
+                "• SDR (JPEG, JPEG XL, HEIC, AVIF): no extra suffix by default (e.g. Image 1.jpg, Image 1_BW.avif), or optional _SDR / _BW_SDR when 'Add _SDR suffix' is checked (e.g. Image 1_SDR.jpg, Image 1_BW_SDR.avif)\n" +
                 "• HDR OpenEXR: keeps _HDR from source PNG (e.g. Image 1_HDR.exr, Image 1_BW_HDR.exr)\n" +
                 "• HDR/PQ (JPEG XL, HEIC, AVIF): adds -PQ → _HDR-PQ / _BW_HDR-PQ\n" +
                 "• HDR/GainMap SDR-first (JPEG, JPEG XL, HEIC, AVIF): adds -GM-SF → _HDR-GM-SF / _BW_HDR-GM-SF (mobile-compatible SDR base + HDR gain map)\n" +
                 "• HDR/GainMap HDR-first (JPEG XL, HEIC, AVIF): adds -GM-HF → _HDR-GM-HF / _BW_HDR-GM-HF (Adobe-style 10-bit/PQ HDR base + SDR attenuation gain map)",
             ["Help_CodecsTitle"] = "Codec Technical Details",
             ["Help_CodecsBody"] =
-                "• JPEG & Ultra HDR JPEG: 8-bit 4:2:0 sRGB (libjpeg-turbo). Ultra HDR uses single-pass ISO 21496-1 Gain Map (4:2:0 base + 4:2:0 gain map, offset 1/64, real peak headroom) and is always SDR-first (-SF) for maximum compatibility.\n" +
-                "• AVIF: 4×4 tile grid for fast parallel decoding, strict 4:2:0 subsampling, pure CICP 9/16/9 on 10-bit PQ, and native ISO 21496-1 Gain Map (both -SF and -HF).\n" +
+                "• JPEG & Ultra HDR JPEG: 8-bit 4:2:0 sRGB SOF0 Baseline with optimized Huffman — selectable encoder (libjpeg-turbo default or jpegli) applies to both SDR JPEG and Ultra HDR JPEG (SDR base + 4:2:0 Gain Map). Choose libjpeg-turbo (default) for photos with smooth gradients (skies, glossy paint, studio backgrounds, subtle shadows) where avoiding banding is critical. Choose jpegli for richly textured/detailed scenes when you want ~20–30% smaller files at comparable sharpness (jpegli's adaptive quantization can introduce stronger banding in smooth gradients). Ultra HDR uses single-pass ISO 21496-1 Gain Map (offset 1/64, real peak headroom) and is always SDR-first (-SF) for maximum compatibility.\n" +
+                "• ISO 21496-1 Gain Map Sizing & Quality (JPEG, AVIF, HEIC, JXL): Always 3-channel (4:2:0 in JPEG/AVIF/HEIC, XYB in JXL). For Q < 100, Gain Maps are downscaled 1/2 linearly via float32 log2 box averaging with adaptive quality (Q−10 for Q 80–99, 70 for Q 75–79, Q−5 for Q 15–74, 10 for Q 10–14) for ~3–5× smaller files with visually identical HDR rendering. At Q = 100, Gain Maps keep full 1:1 resolution and Q = 100 (lossless Modular in JXL).\n" +
+                "• AVIF: 4×4 tile grid for fast parallel decoding, strict 4:2:0 subsampling, pure CICP colr(nclx) (1/13/1 full on SDR, 9/16/9 on 10-bit PQ — no redundant ICC bloat), and native ISO 21496-1 Gain Map (both -SF and -HF).\n" +
                 "• HEIC: 512×512 grid tiling (multi-threaded decode compatible), explicit container colr(nclx), GPU hardware-decodable HEVC Main (8-bit) and Main 10 limited-range (10-bit PQ), plus native ISO/IEC 23008-12 tmap Gain Map (both -SF and -HF).\n" +
-                "• JPEG XL: Lossy VarDCT (gaborish=1, effort=7, brotli_effort=11), Rec.2020 PQ signaling, and native ISO 21496-1 jhgm Gain Map box (both -SF and -HF).\n" +
+                "• JPEG XL: Lossy VarDCT (gaborish=1, effort=7, brotli_effort=11; Q=100 uses lossless Modular for Gain Maps), Rec.2020 PQ signaling, and native ISO 21496-1 jhgm Gain Map box (both -SF and -HF).\n" +
                 "• EXR (HDR only): Linear 16-bit half-float Rec.2020 (whiteLuminance = 203.0), all 14 OpenEXR compressions (default LJ2K HTJ2K). Runs independently whenever EXR is enabled, even if HDR/PQ and HDR/GainMap are unchecked.",
 
             ["About_Title"] = "About TrueHDR Photo Converter",
@@ -281,7 +285,8 @@ public sealed class LocalizationService
             ["Lib_WinUI"] = "Windows 11 Fluent Design UI & Mica backdrop",
             ["Lib_Core"] = "Native C++23 static codec engine",
             ["Lib_Png"] = "8-bit & 16-bit PNG I/O + iCCP / eXIf / XMP",
-            ["Lib_JpegTurbo"] = "Optimized 4:2:0 JPEG encoding & decoding",
+            ["Lib_JpegTurbo"] = "Default 4:2:0 Baseline JPEG encoding & decoding (cleanest gradients)",
+            ["Lib_Jpegli"] = "Optional psychovisual 4:2:0 Baseline JPEG encoder (~20–30% smaller files)",
             ["Lib_UltraHdr"] = "ISO 21496-1 Ultra HDR JPEG Gain Map",
             ["Lib_Avif"] = "AVIF SDR, HDR PQ & ISO 21496-1 tmap Gain Map",
             ["Lib_Aom"] = "AV1 encoder for AVIF",
@@ -293,7 +298,7 @@ public sealed class LocalizationService
             ["Lib_OpenExr"] = "Linear 16-bit half-float Rec.2020 EXR (14 compressions)",
             ["Lib_OpenJph"] = "HTJ2K / LJ2K compression for OpenEXR",
             ["Lib_Imath"] = "Half-float & chromaticities math for OpenEXR",
-            ["Lib_Lcms"] = "Rec.2020 ICC profile generation & color management",
+            ["Lib_Lcms"] = "PNG color-space normalization (Display P3 / Adobe RGB → sRGB) & Rec.2020 ICC",
         },
 
         ["sk"] = new(StringComparer.OrdinalIgnoreCase)
@@ -331,6 +336,7 @@ public sealed class LocalizationService
             ["Preview_Format"] = "Náhľad: {0}",
 
             ["Codec_Jpeg"] = "JPEG",
+            ["Tip_JpegEncoder"] = "JPEG enkodér pre SDR JPEG aj Ultra HDR JPEG (8-bit 4:2:0 sRGB Baseline + optimalizovaný Huffman):\n• libjpeg-turbo (predvolený): najčistejšie plynulé prechody (obloha, štúdiové pozadia, lesklý lak) s minimálnym bandingom.\n• jpegli: o ~20–30 % menšie súbory pri dobrej ostrosti detailov a farieb na textúrovaných scénach, no na hladkých prechodoch môže vznikať viditeľnejší banding.",
             ["Codec_Jxl"] = "JPEG XL",
             ["Codec_Heic"] = "HEIC",
             ["Codec_Avif"] = "AVIF",
@@ -352,6 +358,8 @@ public sealed class LocalizationService
             ["Exr_lj2k"] = "LJ2K (Stratová HTJ2K)",
 
             ["Mode_Sdr"] = "SDR",
+            ["Chk_SdrSuffix"] = "Pridať príponu _SDR",
+            ["Tip_SdrSuffix"] = "Pridá príponu _SDR k názvom SDR fotiek na rovnakú pozíciu ako _HDR (napr. Image 1_SDR.jpg, Image 1_BW_SDR.jpg). Funguje so zapnutým aj vypnutým premenovaním a nikdy neduplikuje existujúcu príponu _SDR.",
             ["Mode_HdrPq"] = "HDR/PQ",
             ["Mode_HdrGmSf"] = "HDR/GainMap (SDR First)",
             ["Mode_HdrGmHf"] = "HDR/GainMap (HDR First)",
@@ -437,23 +445,24 @@ public sealed class LocalizationService
             ["Help_Title"] = "Pomocník a návod na použitie",
             ["Help_QuickStartTitle"] = "Rýchly postup a nedeštruktívne spracovanie",
             ["Help_QuickStartBody"] =
-                "1. Kliknite na „Vybrať priečinok s obrázkami“ a zvoľte priečinok s exportovanými SDR 8-bit PNG a/alebo HDR 16-bit Rec.2020 PQ PNG fotografiami.\n" +
-                "2. Nastavte premenovanie (Prefix, Pridať medzeru, Počítadlo, Doplnenie núl), zvoľte kodeky s kvalitou a zapnite požadované SDR/HDR výstupy. Nad ľubovoľným číselným poľom alebo výberovým zoznamom stačí pootočiť kolieskom myši (bez kliknutia).\n" +
-                "3. Kliknite na „Spracovať obrázky“. Pôvodné súbory sa nikdy nemenia — všetky kópie, výstupy a logy (logging.log, rename.log, errors.log) sa uložia do podpriečinka output/.\n" +
-                "4. SDR vs HDR PNG súbory sa detegujú automaticky najskôr zo skutočných PNG farebných metadát (cICP PQ/HLG, ICC profil s cicp/PQ/HLG, cLLI/mDCV) a pri ich absencii z prípony v názve (_HDR). Triedenie na farebné / čiernobiele ostáva podľa _BW (_BW, _BW_HDR, _HDR_BW).",
+                "1. Kliknite na „Vybrať priečinok s obrázkami“ a zvoľte priečinok s exportovanými SDR 8-bit PNG a/alebo HDR 16-bit Rec.2020 PQ/HLG PNG fotografiami.\n" +
+                "2. Nastavte premenovanie (Prefix, Pridať medzeru, Počítadlo, Doplnenie núl), zvoľte kodeky s kvalitou a zapnite požadované SDR/HDR výstupy (vrátane voliteľnej prípony _SDR). Nad ľubovoľným číselným poľom alebo výberovým zoznamom stačí pootočiť kolieskom myši (bez kliknutia).\n" +
+                "3. Kliknite na „Spracovať obrázky“. Pôvodné súbory sa nikdy nemenia — všetky premenované kópie a konvertované výstupy sa uložia do podpriečinka output/ (logy behov sa ukladajú do priečinka logs/ pri nastaveniach).\n" +
+                "4. SDR vs HDR PNG súbory sa detegujú automaticky najskôr zo skutočných PNG farebných metadát (cICP PQ/HLG, ICC profil s cicp/PQ/HLG, cLLI/mDCV) a pri ich absencii z prípony v názve (_HDR). Nekanonické farebné priestory PNG (Display P3 / Adobe RGB SDR, HLG / Display P3 PQ HDR) sa automaticky normalizujú do sRGB / Rec.2020 PQ. Triedenie na farebné / čiernobiele používa _BW (_BW, _BW_SDR, _BW_HDR, _HDR_BW) a existujúca prípona _SDR sa rozpozná pri párovaní.",
             ["Help_SuffixTitle"] = "Pomenovanie výstupných súborov a prípony",
             ["Help_SuffixBody"] =
-                "• SDR (JPEG, JPEG XL, HEIC, AVIF): bez pridanej prípony (napr. Image 1.jpg, Image 1_BW.avif)\n" +
+                "• SDR (JPEG, JPEG XL, HEIC, AVIF): predvolene bez pridanej prípony (napr. Image 1.jpg, Image 1_BW.avif), alebo voliteľne _SDR / _BW_SDR pri zaškrtnutej voľbe „Pridať príponu _SDR“ (napr. Image 1_SDR.jpg, Image 1_BW_SDR.avif)\n" +
                 "• HDR OpenEXR: zachová _HDR zo zdrojového PNG (napr. Image 1_HDR.exr, Image 1_BW_HDR.exr)\n" +
                 "• HDR/PQ (JPEG XL, HEIC, AVIF): pridá -PQ → _HDR-PQ / _BW_HDR-PQ\n" +
                 "• HDR/GainMap SDR-first (JPEG, JPEG XL, HEIC, AVIF): pridá -GM-SF → _HDR-GM-SF / _BW_HDR-GM-SF (mobilný štandard: SDR základ + HDR Gain Mapa)\n" +
                 "• HDR/GainMap HDR-first (JPEG XL, HEIC, AVIF): pridá -GM-HF → _HDR-GM-HF / _BW_HDR-GM-HF (Adobe štýl: 10-bit/PQ HDR základ + SDR stlmovacia Gain Mapa)",
             ["Help_CodecsTitle"] = "Technické detaily kodekov",
             ["Help_CodecsBody"] =
-                "• JPEG a Ultra HDR JPEG: 8-bit 4:2:0 sRGB (libjpeg-turbo). Ultra HDR používa jednoprechodovú ISO 21496-1 Gain Mapu (4:2:0 základ + 4:2:0 Gain Mapa, offset 1/64, skutočný peak headroom) a je vždy SDR-first (-SF) pre maximálnu kompatibilitu.\n" +
-                "• AVIF: 4×4 dlaždice pre rýchle viacvláknové dekódovanie, striktné 4:2:0, čisté CICP 9/16/9 pri 10-bit PQ a natívny ISO 21496-1 Gain Map (-SF aj -HF).\n" +
+                "• JPEG a Ultra HDR JPEG: 8-bit 4:2:0 sRGB SOF0 Baseline s optimalizovaným Huffmanom — voliteľný enkodér (predvolený libjpeg-turbo alebo jpegli) sa použije pre SDR JPEG aj pre obe vrstvy Ultra HDR JPEG (SDR základ + 4:2:0 Gain Mapa). Zvoľte libjpeg-turbo (predvolený) pre fotky s jemnými plynulými prechodmi (obloha, lesklý lak, štúdiové pozadia, jemné tiene), kde je prioritou čo najmenší banding. Zvoľte jpegli pri bohato textúrovaných/detailných scénach, ak chcete o ~20–30 % menšie súbory pri porovnateľnej ostrosti (adaptívna kvantizácia jpegli však môže zvýrazniť banding na hladkých plochách). Ultra HDR používa jednoprechodovú ISO 21496-1 Gain Mapu (offset 1/64, skutočný peak headroom) a je vždy SDR-first (-SF) pre maximálnu kompatibilitu.\n" +
+                "• Rozlíšenie a kvalita ISO 21496-1 Gain Mapy (JPEG, AVIF, HEIC, JXL): Vždy 3-kanálová (4:2:0 pre JPEG/AVIF/HEIC, XYB pre JXL). Pre Q < 100 sa Gain Mapa zmenší na 1/2 lineárneho rozlíšenia cez float32 log2 box priemerovanie s adaptívnou kvalitou (Q−10 pre Q 80–99, 70 pre Q 75–79, Q−5 pre Q 15–74, 10 pre Q 10–14) pre 3–5× menšie súbory pri vizuálne identickom HDR. Pri Q = 100 ostáva plné rozlíšenie 1:1 a kvalita Q = 100 (v JXL bezstratový Modular).\n" +
+                "• AVIF: 4×4 dlaždice pre rýchle viacvláknové dekódovanie, striktné 4:2:0, čisté CICP colr(nclx) (1/13/1 full pri SDR, 9/16/9 pri 10-bit PQ — bez nadbytočného ICC) a natívny ISO 21496-1 Gain Map (-SF aj -HF).\n" +
                 "• HEIC: 512×512 grid dlaždice (kompatibilné s viacvláknovým dekódovaním MT), explicitný colr(nclx) box, GPU hardvérovo dekódovateľný HEVC Main (8-bit) a Main 10 limited-range (10-bit PQ), plus natívny ISO/IEC 23008-12 tmap Gain Map (-SF aj -HF).\n" +
-                "• JPEG XL: Stratové VarDCT (gaborish=1, effort=7, brotli_effort=11), Rec.2020 PQ signalizácia a natívny ISO 21496-1 jhgm Gain Map box (-SF aj -HF).\n" +
+                "• JPEG XL: Stratové VarDCT (gaborish=1, effort=7, brotli_effort=11; pri Q=100 bezstratový Modular pre Gain Mapu), Rec.2020 PQ signalizácia a natívny ISO 21496-1 jhgm Gain Map box (-SF aj -HF).\n" +
                 "• EXR (len HDR): Lineárny 16-bit half-float Rec.2020 (whiteLuminance = 203.0), všetkých 14 kompresií OpenEXR (predvolená LJ2K HTJ2K). Spúšťa sa nezávisle vždy pri zapnutom EXR, aj keď sú HDR/PQ a HDR/GainMap vypnuté.",
 
             ["About_Title"] = "O aplikácii TrueHDR Photo Converter",
@@ -468,7 +477,8 @@ public sealed class LocalizationService
             ["Lib_WinUI"] = "Windows 11 Fluent Design rozhranie a Mica pozadie",
             ["Lib_Core"] = "Natívne C++23 statické kodekové jadro",
             ["Lib_Png"] = "8-bit a 16-bit PNG I/O + iCCP / eXIf / XMP",
-            ["Lib_JpegTurbo"] = "Optimalizované 4:2:0 JPEG enkódovanie a dekódovanie",
+            ["Lib_JpegTurbo"] = "Predvolené 4:2:0 Baseline JPEG enkódovanie a dekódovanie (najčistejšie prechody)",
+            ["Lib_Jpegli"] = "Voliteľný psychovizuálny 4:2:0 Baseline JPEG enkodér (~20–30 % menšie súbory)",
             ["Lib_UltraHdr"] = "ISO 21496-1 Ultra HDR JPEG Gain Map",
             ["Lib_Avif"] = "AVIF SDR, HDR PQ a ISO 21496-1 tmap Gain Map",
             ["Lib_Aom"] = "AV1 enkóder pre AVIF",
@@ -480,7 +490,7 @@ public sealed class LocalizationService
             ["Lib_OpenExr"] = "Lineárny 16-bit half-float Rec.2020 EXR (14 kompresií)",
             ["Lib_OpenJph"] = "HTJ2K / LJ2K kompresia pre OpenEXR",
             ["Lib_Imath"] = "Half-float a chromatická matematika pre OpenEXR",
-            ["Lib_Lcms"] = "Generovanie Rec.2020 ICC profilov a správa farieb",
+            ["Lib_Lcms"] = "Normalizácia farebného priestoru PNG (Display P3 / Adobe RGB → sRGB) a Rec.2020 ICC",
         },
 
         ["cs"] = new(StringComparer.OrdinalIgnoreCase)
@@ -518,6 +528,7 @@ public sealed class LocalizationService
             ["Preview_Format"] = "Náhled: {0}",
 
             ["Codec_Jpeg"] = "JPEG",
+            ["Tip_JpegEncoder"] = "JPEG enkodér pro SDR JPEG i Ultra HDR JPEG (8-bit 4:2:0 sRGB Baseline + optimalizovaný Huffman):\n• libjpeg-turbo (výchozí): nejčistší plynulé přechody (obloha, studiové pozadí, lesklý lak) s minimálním bandingem.\n• jpegli: o ~20–30 % menší soubory při dobré ostrosti detailů a barev u texturovaných scén, ale na hladkých přechodech může vznikat výraznější banding.",
             ["Codec_Jxl"] = "JPEG XL",
             ["Codec_Heic"] = "HEIC",
             ["Codec_Avif"] = "AVIF",
@@ -539,6 +550,8 @@ public sealed class LocalizationService
             ["Exr_lj2k"] = "LJ2K (Ztrátová HTJ2K)",
 
             ["Mode_Sdr"] = "SDR",
+            ["Chk_SdrSuffix"] = "Přidat příponu _SDR",
+            ["Tip_SdrSuffix"] = "Přidá příponu _SDR k názvům SDR fotek na stejnou pozici jako _HDR (např. Image 1_SDR.jpg, Image 1_BW_SDR.jpg). Funguje se zapnutým i vypnutým přejmenováním a nikdy neduplikuje existující příponu _SDR.",
             ["Mode_HdrPq"] = "HDR/PQ",
             ["Mode_HdrGmSf"] = "HDR/GainMap (SDR First)",
             ["Mode_HdrGmHf"] = "HDR/GainMap (HDR First)",
@@ -624,23 +637,24 @@ public sealed class LocalizationService
             ["Help_Title"] = "Nápověda a návod k použití",
             ["Help_QuickStartTitle"] = "Rychlý postup a nedestruktivní zpracování",
             ["Help_QuickStartBody"] =
-                "1. Klikněte na „Vybrat složku s obrázky“ a zvolte složku s exportovanými SDR 8-bit PNG a/nebo HDR 16-bit Rec.2020 PQ PNG fotografiemi.\n" +
-                "2. Nastavte přejmenování (Prefix, Přidat mezeru, Počítadlo, Doplnění nul), zvolte kodeky s kvalitou a zapněte požadované SDR/HDR výstupy. Nad libovolným číselným polem nebo výběrovým seznamem stačí otočit kolečkem myši (bez kliknutí).\n" +
-                "3. Klikněte na „Zpracovat obrázky“. Původní soubory se nikdy nemění — všechny kopie, výstupy a logy (logging.log, rename.log, errors.log) se uloží do podsložky output/.\n" +
-                "4. SDR vs HDR PNG soubory se detekují automaticky nejprve ze skutečných PNG barevných metadat (cICP PQ/HLG, ICC profil s cicp/PQ/HLG, cLLI/mDCV) a při jejich absenci z přípony v názvu (_HDR). Třídění na barevné / černobílé zůstává podle _BW (_BW, _BW_HDR, _HDR_BW).",
+                "1. Klikněte na „Vybrat složku s obrázky“ a zvolte složku s exportovanými SDR 8-bit PNG a/nebo HDR 16-bit Rec.2020 PQ/HLG PNG fotografiemi.\n" +
+                "2. Nastavte přejmenování (Prefix, Přidat mezeru, Počítadlo, Doplnění nul), zvolte kodeky s kvalitou a zapněte požadované SDR/HDR výstupy (včetně volitelné přípony _SDR). Nad libovolným číselným polem nebo výběrovým seznamem stačí otočit kolečkem myši (bez kliknutí).\n" +
+                "3. Klikněte na „Zpracovat obrázky“. Původní soubory se nikdy nemění — všechny přejmenované kopie a konvertované výstupy se uloží do podsložky output/ (logy běhů se ukládají do složky logs/ u nastavení).\n" +
+                "4. SDR vs HDR PNG soubory se detekují automaticky nejprve ze skutečných PNG barevných metadat (cICP PQ/HLG, ICC profil s cicp/PQ/HLG, cLLI/mDCV) a při jejich absenci z přípony v názvu (_HDR). Nekanonické barevné prostory PNG (Display P3 / Adobe RGB SDR, HLG / Display P3 PQ HDR) se automaticky normalizují do sRGB / Rec.2020 PQ. Třídění na barevné / černobílé používá _BW (_BW, _BW_SDR, _BW_HDR, _HDR_BW) a existující přípona _SDR se rozpozná při párování.",
             ["Help_SuffixTitle"] = "Pojmenování výstupních souborů a přípony",
             ["Help_SuffixBody"] =
-                "• SDR (JPEG, JPEG XL, HEIC, AVIF): bez přidané přípony (např. Image 1.jpg, Image 1_BW.avif)\n" +
+                "• SDR (JPEG, JPEG XL, HEIC, AVIF): výchozí bez přidané přípony (např. Image 1.jpg, Image 1_BW.avif), nebo volitelně _SDR / _BW_SDR při zaškrtnuté volbě „Přidat příponu _SDR“ (např. Image 1_SDR.jpg, Image 1_BW_SDR.avif)\n" +
                 "• HDR OpenEXR: zachová _HDR ze zdrojového PNG (např. Image 1_HDR.exr, Image 1_BW_HDR.exr)\n" +
                 "• HDR/PQ (JPEG XL, HEIC, AVIF): přidá -PQ → _HDR-PQ / _BW_HDR-PQ\n" +
                 "• HDR/GainMap SDR-first (JPEG, JPEG XL, HEIC, AVIF): přidá -GM-SF → _HDR-GM-SF / _BW_HDR-GM-SF (mobilní standard: SDR základ + HDR Gain Mapa)\n" +
                 "• HDR/GainMap HDR-first (JPEG XL, HEIC, AVIF): přidá -GM-HF → _HDR-GM-HF / _BW_HDR-GM-HF (Adobe styl: 10-bit/PQ HDR základ + SDR tlumící Gain Mapa)",
             ["Help_CodecsTitle"] = "Technické detaily kodeků",
             ["Help_CodecsBody"] =
-                "• JPEG a Ultra HDR JPEG: 8-bit 4:2:0 sRGB (libjpeg-turbo). Ultra HDR používá jednoprůchodovou ISO 21496-1 Gain Mapu (4:2:0 základ + 4:2:0 Gain Mapa, offset 1/64, skutečný peak headroom) a je vždy SDR-first (-SF) pro maximální kompatibilitu.\n" +
-                "• AVIF: 4×4 dlaždice pro rychlé vícevláknové dekódování, striktní 4:2:0, čisté CICP 9/16/9 u 10-bit PQ a nativní ISO 21496-1 Gain Map (-SF i -HF).\n" +
+                "• JPEG a Ultra HDR JPEG: 8-bit 4:2:0 sRGB SOF0 Baseline s optimalizovaným Huffmanem — volitelný enkodér (výchozí libjpeg-turbo nebo jpegli) se použije pro SDR JPEG i pro obě vrstvy Ultra HDR JPEG (SDR základ + 4:2:0 Gain Mapa). Zvolte libjpeg-turbo (výchozí) pro fotky s jemnými plynulými přechody (obloha, lesklý lak, studiové pozadí, jemné stíny), kde je prioritou minimální banding. Zvolte jpegli pro bohatě texturované/detailní scény, pokud chcete o ~20–30 % menší soubory při srovnatelné ostrosti (adaptivní kvantizace jpegli však může zvýraznit banding na hladkých plochách). Ultra HDR používá jednoprůchodovou ISO 21496-1 Gain Mapu (offset 1/64, skutečný peak headroom) a je vždy SDR-first (-SF) pro maximální kompatibilitu.\n" +
+                "• Rozlišení a kvalita ISO 21496-1 Gain Mapy (JPEG, AVIF, HEIC, JXL): Vždy 3kanálová (4:2:0 pro JPEG/AVIF/HEIC, XYB pro JXL). Pro Q < 100 se Gain Mapa zmenší na 1/2 lineárního rozlišení pomocí float32 log2 box průměrování s adaptivní kvalitou (Q−10 pro Q 80–99, 70 pro Q 75–79, Q−5 pro Q 15–74, 10 pro Q 10–14) pro 3–5× menší soubory při vizuálně identickém HDR. Při Q = 100 zůstává plné rozlišení 1:1 a kvalita Q = 100 (v JXL bezztrátový Modular).\n" +
+                "• AVIF: 4×4 dlaždice pro rychlé vícevláknové dekódování, striktní 4:2:0, čisté CICP colr(nclx) (1/13/1 full u SDR, 9/16/9 u 10-bit PQ — bez nadbytečného ICC) a nativní ISO 21496-1 Gain Map (-SF i -HF).\n" +
                 "• HEIC: 512×512 grid dlaždice (kompatibilní s vícevláknovým dekódováním MT), explicitní colr(nclx) box, GPU hardwarově dekódovatelný HEVC Main (8-bit) a Main 10 limited-range (10-bit PQ), plus nativní ISO/IEC 23008-12 tmap Gain Map (-SF i -HF).\n" +
-                "• JPEG XL: Ztrátové VarDCT (gaborish=1, effort=7, brotli_effort=11), Rec.2020 PQ signalizace a nativní ISO 21496-1 jhgm Gain Map box (-SF i -HF).\n" +
+                "• JPEG XL: Ztrátové VarDCT (gaborish=1, effort=7, brotli_effort=11; při Q=100 bezztrátový Modular pro Gain Mapu), Rec.2020 PQ signalizace a nativní ISO 21496-1 jhgm Gain Map box (-SF i -HF).\n" +
                 "• EXR (pouze HDR): Lineární 16-bit half-float Rec.2020 (whiteLuminance = 203.0), všech 14 kompresí OpenEXR (výchozí LJ2K HTJ2K). Spouští se nezávisle vždy při zapnutém EXR, i když jsou HDR/PQ a HDR/GainMap vypnuté.",
 
             ["About_Title"] = "O aplikaci TrueHDR Photo Converter",
@@ -655,7 +669,8 @@ public sealed class LocalizationService
             ["Lib_WinUI"] = "Windows 11 Fluent Design rozhraní a Mica pozadí",
             ["Lib_Core"] = "Nativní C++23 statické kodekové jádro",
             ["Lib_Png"] = "8-bit a 16-bit PNG I/O + iCCP / eXIf / XMP",
-            ["Lib_JpegTurbo"] = "Optimalizované 4:2:0 JPEG enkódování a dekódování",
+            ["Lib_JpegTurbo"] = "Výchozí 4:2:0 Baseline JPEG enkódování a dekódování (nejčistší přechody)",
+            ["Lib_Jpegli"] = "Volitelný psychovizuální 4:2:0 Baseline JPEG enkodér (~20–30 % menší soubory)",
             ["Lib_UltraHdr"] = "ISO 21496-1 Ultra HDR JPEG Gain Map",
             ["Lib_Avif"] = "AVIF SDR, HDR PQ a ISO 21496-1 tmap Gain Map",
             ["Lib_Aom"] = "AV1 enkodér pro AVIF",
@@ -667,7 +682,7 @@ public sealed class LocalizationService
             ["Lib_OpenExr"] = "Lineární 16-bit half-float Rec.2020 EXR (14 kompresí)",
             ["Lib_OpenJph"] = "HTJ2K / LJ2K komprese pro OpenEXR",
             ["Lib_Imath"] = "Half-float a chromatická matematika pro OpenEXR",
-            ["Lib_Lcms"] = "Generování Rec.2020 ICC profilů a správa barev",
+            ["Lib_Lcms"] = "Normalizace barevného prostoru PNG (Display P3 / Adobe RGB → sRGB) a Rec.2020 ICC",
         },
     };
 }
