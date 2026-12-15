@@ -34,10 +34,12 @@ All developer tools live locally inside gitignored `.tools/`:
    pwsh -File .\scripts\bootstrap-tools.ps1
    ```
    Installs `.tools/dotnet/` (`.NET 10 SDK`), `.tools/msvc/` (portable `MSVC 14.44` + `Windows 11 SDK 26100` + `vcvars` shims), `.tools/llvm/` (portable `LLVM/clang-cl 23.1.7` + `lld-link`), `.tools/cmake/`, `.tools/ninja/`, `.tools/nasm/`, `.tools/vcpkg/`, and configures same-drive `.tools/nuget/` cache (required so WinUI `makepri.exe` avoids cross-drive `PRI252` errors).
+   After extraction, the script automatically deletes temporary installer archives (`.tools/_downloads/`, `.tools/downloads/`, `dotnet-install.ps1`) and prunes `.tools/llvm/` from `~3.98 GB` down to `~305 MB` by keeping only the 8 build tools (`clang-cl`, `lld-link`, `llvm-lib`, `llvm-ar`, `llvm-rc`, `llvm-mt`, `llvm-ranlib`, `llvm-nm`) plus `lib/clang/` (compiler intrinsics & runtime builtins).
 2. **Build everything + run C++23 & xUnit tests:**
    ```powershell
    pwsh -File .\scripts\build-all.ps1
    ```
+   When building native `vcpkg` ports for the first time, `build-all.ps1` passes `--clean-buildtrees-after-build --clean-packages-after-build` and removes `.tools/vcpkg/downloads/` once all static codec libraries are installed into `native/vcpkg_installed/`. Both `CMakeLists.txt` and `clang-cl-toolchain.cmake` set `CMAKE_CXX_SCAN_FOR_MODULES=OFF` so CMake 4.5+ never invokes pruned `clang-scan-deps.exe` on header-only C++23 code.
 3. **Build + publish portable self-contained WinUI 3 release (`dist/TrueHDRPhotoConverter/`):**
    ```powershell
    pwsh -File .\scripts\build-all.ps1 -Publish
@@ -47,3 +49,25 @@ All developer tools live locally inside gitignored `.tools/`:
    . .\scripts\use-tools-env.ps1
    dotnet test .\tests\TrueHDR.Core.Tests\TrueHDR.Core.Tests.csproj -c Release -p:Platform=x64
    ```
+
+---
+
+## 3. Workspace Disk Footprint & Cache Cleanup
+
+Because all C++23, Windows 11 SDK, `.NET 10`, and WinUI 3 dependencies are stored locally inside `.tools/` instead of globally under `C:\Program Files\Microsoft Visual Studio` and `%USERPROFILE%\.nuget`, a freshly cleaned development workspace uses **`~5.0–5.2 GB`** total (`~2.3 MB` of repository source + Git history):
+
+- `.tools/` (`~3.94 GB`): `nuget/` (`~1.52 GB`), `msvc/` (`~1.19 GB`), `dotnet/` (`~775 MB`), pruned `llvm/` (`~305 MB`), `cmake/` (`~143 MB`), `vcpkg/` metadata (`~36 MB`), `nasm/` + `ninja/` (`~3 MB`).
+- `native/vcpkg_installed/` (`~533 MB`): prebuilt static release codec libraries (keeps incremental C++ rebuilds down to seconds).
+- `src/` + `tests/` + `native/build/` + `dist/` (`~500 MB`): compiled build outputs and published release package.
+
+To reclaim temporary archives, unused LLVM files, and `vcpkg` `buildtrees`/`packages`/`downloads` caches at any time without breaking incremental builds:
+
+```powershell
+# Standalone cache & LLVM cleanup (safe and idempotent)
+pwsh -File .\scripts\bootstrap-tools.ps1 -CleanCaches
+
+# Or run cleanup automatically at the end of a build/publish
+pwsh -File .\scripts\build-all.ps1 -CleanCaches
+```
+
+*(If you later change codec versions in `native/vcpkg.json` or overlays and rebuild ports from scratch, `vcpkg` re-downloads only the needed sources automatically.)*

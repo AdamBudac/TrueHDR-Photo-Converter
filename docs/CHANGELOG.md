@@ -5,6 +5,38 @@ Formát vychádza z [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) a p
 
 ---
 
+## [2026-12-15] — Automatické čistenie lokálneho toolchainu (`.tools/`), orezanie LLVM a vývojárska dokumentácia veľkosti workspace
+
+**Súbory zmenené:**
+- `scripts/bootstrap-tools.ps1` –
+  - ✅ Pridané automatické čistenie dočasných inštalačných archívov po rozbalení (`.tools/_downloads/`, `.tools/downloads/`, `.tools/dotnet-install.ps1`).
+  - ✅ Pridaná funkcia `Prune-PortableLlvm`, ktorá oreže `.tools/llvm/` z `~3,98 GB` na **`~304 MB`** (ponechá iba 8 potrebných build nástrojov `clang-cl`, `lld-link`, `llvm-lib`, `llvm-ar`, `llvm-rc`, `llvm-mt`, `llvm-ranlib`, `llvm-nm` + `lib/clang/` pre compiler intrinsics a runtime builtins; odstráni ~137 nepoužívaných EXE/DLL a LLVM-dev hlavičky/knižnice).
+  - ✅ Pridaný voliteľný prepínač `-CleanCaches`, ktorý navyše odstráni jednorazové `vcpkg` cache (`.tools/vcpkg/{buildtrees,packages,downloads}`) a zobrazí uvoľnené miesto a aktuálnu veľkosť `.tools/`.
+- `scripts/build-all.ps1` –
+  - ✅ Pridané `--clean-buildtrees-after-build --clean-packages-after-build` pri `vcpkg install` a následné zmazanie `.tools/vcpkg/downloads/` po úspešnej inštalácii natívnych knižníc.
+  - ✅ Pridaný voliteľný prepínač `-CleanCaches` (spustí `bootstrap-tools.ps1 -CleanCaches` po dokončení buildu/publikácie) a `-DCMAKE_CXX_SCAN_FOR_MODULES=OFF` pri CMake konfigurácii.
+- `native/TrueHDRCore/CMakeLists.txt`, `native/triplets/clang-cl-toolchain.cmake` –
+  - ✅ Pridané `CMAKE_CXX_SCAN_FOR_MODULES=OFF`, aby CMake `4.5+` pri C++23 bez modulov (`import std;`) nehľadal orezaný `clang-scan-deps.exe`.
+- `docs/{README-DEVELOPER,README-AI-AGENT,TECH-STACK,CHANGELOG}.md` –
+  - ✅ Doplnená sekcia o veľkosti lokálneho vývojového workspace (`~5,2 GB` celkom / `~3,94 GB` `.tools/` vs. `~2,3 MB` repozitár), automatickom čistení archívov/vcpkg/LLVM, prepínači `-CleanCaches` a `CMAKE_CXX_SCAN_FOR_MODULES=OFF`.
+
+**Detaily:**
+- ✅ Spustenie `pwsh -File .\scripts\bootstrap-tools.ps1 -CleanCaches` uvoľnilo **`9 052,9 MB`** (`~8,85 GB`):
+  - Celý priečinok projektu: **`14,03 GB` → `5,18 GB`**
+  - `.tools/`: **`12,78 GB` (`89 361` súborov) → `3,94 GB` (`39 696` súborov)**
+  - `.tools/llvm/`: **`3,98 GB` → `304,31 MB`**
+  - `.tools/vcpkg/`: **`3,85 GB` → `36,28 MB`**
+
+**Postup overenia:**
+- `pwsh -File .\scripts\bootstrap-tools.ps1 -CleanCaches`
+- Zmazanie `native/build/CMakeCache.txt` + `native/build/CMakeFiles` a plný čistý rebuild: `pwsh -File .\scripts\build-all.ps1`
+
+**Overené:**
+- `pwsh -File .\scripts\bootstrap-tools.ps1 -CleanCaches`: **PASS** (exit 0), uvoľnených **`9 052,9 MB`**, potvrdené úplné odstránenie všetkých 5 dočasných priečinkov (`.tools/{_downloads,downloads}` a `.tools/vcpkg/{buildtrees,packages,downloads}`).
+- Čistý CMake reconfigure + rebuild `pwsh -File .\scripts\build-all.ps1` s orezaným `.tools/llvm/` (`304 MB`): **PASS** (exit 0), `clang-cl 23.1.7` skompiloval všetkých `42/42` C++ cieľov (`TrueHDRCore.dll` + `libultrahdr`), `truehdr_core_test.exe` **`ALL C++23 TRUEHDRCORE CODEC CHECKS PASSED!`**, `.NET 10` WinUI 3 **`0 Warning(s), 0 Error(s)`**, `xUnit` **`32/32 PASSED`**.
+
+---
+
 ## [2026-12-15] — Verzia `5.1.1` (`TrueHDRCore 1.1.1`): Oprava stredu chrominancie 8-bit HEIC (`128.0`), zjednotené hranice Gain Máp a aktualizácia webu
 
 **Súbory zmenené:**

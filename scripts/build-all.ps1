@@ -1,8 +1,9 @@
 # One-command build & test script for TrueHDR Photo Converter (Windows Native C++23 + .NET 10 WinUI 3).
-# Usage: pwsh -File .\scripts\build-all.ps1 [-Publish]
+# Usage: pwsh -File .\scripts\build-all.ps1 [-Publish] [-CleanCaches]
 
 param(
-    [switch]$Publish
+    [switch]$Publish,
+    [switch]$CleanCaches
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,10 +26,17 @@ if ($missingLib) {
         --host-triplet=x64-windows-portable `
         --overlay-triplets="$nativeDir\triplets" `
         --overlay-ports="$nativeDir\vcpkg-overlays" `
-        --x-install-root="$vcpkgInstalled"
+        --x-install-root="$vcpkgInstalled" `
+        --clean-buildtrees-after-build `
+        --clean-packages-after-build
     $rc = $LASTEXITCODE
     Pop-Location
     if ($rc -ne 0) { exit $rc }
+    # Remove one-time vcpkg source/tool download cache once all native static libs are installed
+    $vcpkgDl = Join-Path $repo ".tools\vcpkg\downloads"
+    if (Test-Path $vcpkgDl) {
+        Remove-Item $vcpkgDl -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # 2. Configure & build C++23 TrueHDRCore.dll + smoke test (prefer portable clang-cl + lld-link, clean MSVC fallback)
@@ -70,6 +78,7 @@ if (Test-Path $cachePath) {
 
 & cmake -S $srcDir -B $buildDir -G Ninja `
     -DCMAKE_BUILD_TYPE=Release `
+    -DCMAKE_CXX_SCAN_FOR_MODULES=OFF `
     @cmakeCompilerArgs `
     "-DCMAKE_TOOLCHAIN_FILE=$vcpkgToolchain" `
     -DVCPKG_MANIFEST_MODE=OFF `
@@ -132,4 +141,9 @@ if ($Publish) {
     $zipMb = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
     Write-Host "[TrueHDR] Published slim native Windows app -> $distDir ($($files.Count) files, $mb MB)" -ForegroundColor Green
     Write-Host "[TrueHDR] Packaged win-x64 release ZIP     -> $zipPath ($zipMb MB)" -ForegroundColor Green
+}
+
+if ($CleanCaches) {
+    & (Join-Path $PSScriptRoot "bootstrap-tools.ps1") -CleanCaches
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

@@ -47,6 +47,8 @@ Bootstrapped automatically by `scripts/bootstrap-tools.ps1` without installing V
 | `vcpkg` | `2026-11-30` | `.tools/vcpkg/` |
 | Same-drive NuGet Cache | Local `NUGET_PACKAGES` | `.tools/nuget/` (avoids WinUI `makepri.exe` cross-drive `PRI252`) |
 
+> **Disk footprint:** `scripts/bootstrap-tools.ps1` removes installer archives after extraction and prunes unused LLVM tools/dev-libs (`~3.98 GB → ~305 MB`), while `scripts/build-all.ps1` passes `--clean-buildtrees-after-build --clean-packages-after-build` to `vcpkg install` and removes `.tools/vcpkg/downloads/` afterward — keeping the entire local `.tools/` toolchain around **`~3.94 GB`** (`-CleanCaches` reclaims caches at any time).
+
 ---
 
 ## 4. Recommended IDE Extensions (VS Code / Antigravity)
