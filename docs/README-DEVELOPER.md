@@ -1,12 +1,12 @@
 # 🛠️ Developer Guide (`README-DEVELOPER.md`)
 
-Technical guide for setting up, developing, testing, and building **TrueHDR Photo Converter (`v5.1.0`)** (`.NET 10` `C#` + **WinUI 3** + **`C++23` `TrueHDRCore.dll` `1.1.0`**).
+Technical guide for setting up, developing, testing, and building **TrueHDR Photo Converter (`v5.1.1`)** (`.NET 10` `C#` + **WinUI 3** + **`C++23` `TrueHDRCore.dll` `1.1.1`**).
 
 ---
 
 ## 1. Architecture Overview
 
-- `native/TrueHDRCore/` – C++23 native codec DLL (`1.1.0`: `include/truehdr_core.h`, `src/{common,color_math,iso21496}.hpp`, `src/{png_io,jpeg_encoder,avif_encoder,heic_encoder,jxl_encoder,exr_encoder,truehdr_api}.cpp`, `tests/core_smoke_test.cpp`). Built with `clang-cl 23.1.7` + `lld-link` against MSVC `/MD` CRT; zero Python, zero FFmpeg, and zero external CLI dependencies.
+- `native/TrueHDRCore/` – C++23 native codec DLL (`1.1.1`: `include/truehdr_core.h`, `src/{common,color_math,iso21496}.hpp`, `src/{png_io,jpeg_encoder,avif_encoder,heic_encoder,jxl_encoder,exr_encoder,truehdr_api}.cpp`, `tests/core_smoke_test.cpp`). Built with `clang-cl 23.1.7` + `lld-link` against MSVC `/MD` CRT; zero Python, zero FFmpeg, and zero external CLI dependencies.
 - `native/vcpkg.json` & `native/triplets/{x64-windows-portable,clang-cl-toolchain}.cmake` – Hybrid portable static release builds (`/MD` CRT): `LLVM/clang-cl 23.1.7` for SIMD/C++-heavy ports (`highway`, `libjxl`, `jpegli`, `aom`, `openjph`, `imath`, `libpng`, `libultrahdr`) enabling full runtime dynamic SIMD dispatch (`SSE2/SSE4/AVX2/AVX3_DL/ZEN4/SPR/AVX10_2`), and `MSVC 14.44` for NASM/Meson ports and `openexr` (`x265`, `dav1d`, `libjpeg-turbo`, `lcms`, `libheif`, `libavif`, `openexr`, `libde265`, etc.), plus CMake FetchContent `google/libultrahdr v2.0.2`.
 - `native/vcpkg-overlays/` – Three custom port overlays:
   - `jpegli/` – Builds standalone `google/jpegli` (`jpegli.lib` with `jpegli_*` C API and identical `<jpeglib.h>` ABI as `libjpeg-turbo`, zero symbol collisions, `clang-cl` + Highway AVX-512/AVX10.2 dynamic SIMD).
@@ -18,7 +18,7 @@ Technical guide for setting up, developing, testing, and building **TrueHDR Phot
   - `NativeCodecBridge.cs` & `OutOfProcessCodecEngine.cs` – Source-generated `[LibraryImport]` bridge plus hidden child worker process (`--worker-loop --parent-pid <pid>`, UTF-8 without BOM JSON IPC) enabling `< 50 ms` instant cancellation.
   - `ConversionPipeline.cs` & `BatchProcessor.cs` – Atomic `Tempfile_*` writes, 2-attempt retry, per-output live progress (`ProgressStage`, `CurrentOutput`, `CurrentOutputFile`), PNG color-space normalization notices, and structured logs.
   - `Cli/CliRunner.cs` – Headless CLI runner (`--cli`, `--input`, `--overwrite`, `--settings`, `--gm-direction`, `--jpeg-encoder`, `--sdr-suffix`, `--no-sdr-suffix`, `--version`).
-  - `SettingsStore.cs` & `UpdateChecker.cs` – Split `settings_app.ini` / `settings_data.cfg` persistence and GitHub Pages / Releases version checker (`v5.1.0`).
+  - `SettingsStore.cs` & `UpdateChecker.cs` – Split `settings_app.ini` / `settings_data.cfg` persistence and GitHub Pages / Releases version checker (`v5.1.1`).
 - `src/TrueHDRPhotoConverter/` – WinUI 3 Fluent Design Windows 11 desktop host (`Program.cs`, `App.xaml`, `MainWindow.xaml/.cs`, `Services/{LocalizationService,NativeFolderPicker}.cs`, `Views/SummaryDialog.cs`).
 - `tests/TrueHDR.Core.Tests/` – xUnit unit, PNG metadata, cancellation, and full 15-output native DLL interop pipeline tests.
 - `web/` & `.github/workflows/pages.yml` – Zero-build static GitHub Pages website (`index.html`, `styles.css`, `app.js`, `assets/`, `.nojekyll`, refreshed via `scripts/capture-web-screenshots.ps1`) plus `web/version.json` consumed by `UpdateChecker.cs` and deployed automatically via GitHub Actions (`Settings → Pages → Source: GitHub Actions`).

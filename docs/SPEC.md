@@ -1,6 +1,6 @@
 # 📐 Product Specification (`SPEC.md`)
 
-Comprehensive specification for **TrueHDR Photo Converter (`v5.1.0`)** — native Windows 11 **`.NET 10` (`C#`) + `WinUI 3` + `C++23` (`TrueHDRCore.dll` `1.1.0`)** desktop GUI and headless CLI application.
+Comprehensive specification for **TrueHDR Photo Converter (`v5.1.1`)** — native Windows 11 **`.NET 10` (`C#`) + `WinUI 3` + `C++23` (`TrueHDRCore.dll` `1.1.1`)** desktop GUI and headless CLI application.
 
 ---
 
@@ -62,7 +62,7 @@ _Note: Numeric suffixes like `-1` or `-2` are never recognized as Black & White 
 - **ISO 21496-1 Gain Map Math, Sizing & Quality Curve (Unified across JPEG, AVIF, HEIC `tmap`, JXL `jhgm`):**
   - Normative Adobe/ISO offsets: `offset_sdr = offset_hdr = 1/64 = 0.015625` (prevents black-shadow gain explosion to `-14 EV` and improves 8-bit gain map precision by 5–7×).
   - Real image peak headroom: computed directly from the image's full-resolution Rec.2020 linear peak (`max(205.0, peak_nits) / 203.0`), never hardcoded to the `10,000 / 203 = 49.26` container ceiling.
-  - **Resolution & Quality Rule:** Always 3-channel (`is_multichannel = true`, even for `_BW`).
+  - **Resolution, Bounds & Quality Rule:** Always 3-channel (`is_multichannel = true`, even for `_BW`) with unified cross-channel `[min_all, max_all]` bounds so zero-gain regions (SDR == HDR, e.g. dark shadows) encode as strictly neutral gray `(v, v, v)` (`Cb=Cr=128` in 4:2:0 YCbCr, `X=0, B−Y=0` in JXL XYB), preventing shadow chroma drift while preserving full 3-channel HDR highlight fidelity.
     - **`Q == 100`:** Keeps **full 1:1 resolution (`W × H`)** and **`Q_gm = 100`** (lossless Modular in JXL).
     - **`Q < 100`:** Computes full-resolution float32 `log2` gain first, downsamples to **1/2 linear resolution (`ceil(W/2) × ceil(H/2)`)** via exact 2×2 Box/Area average in float32 `log2` space (skipping downscale only if `min(W, H) < 128`), then computes `min_ev`/`max_ev` after downsampling and encodes with smooth monotonic quality curve `compute_gain_map_quality(Q)`: `[80..99] → Q−10`, `[75..79] → 70`, `[15..74] → Q−5`, `[10..14] → 10`, `[0..9] → Q`.
 - **Input PNG Color-Space Normalization & Metadata Pass-Through:**

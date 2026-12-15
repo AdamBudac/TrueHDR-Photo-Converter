@@ -2,7 +2,7 @@
 
 [English](./README-USER.md) | [Slovenčina](./README-USER-SK.md) | **Čeština**
 
-Tento návod je určen pro koncového uživatele aplikace **TrueHDR Photo Converter (`v5.1.0`)**.
+Tento návod je určen pro koncového uživatele aplikace **TrueHDR Photo Converter (`v5.1.1`)**.
 
 ---
 

@@ -26,7 +26,7 @@ public sealed record UpdateCheckResult(
 /// </summary>
 public static class UpdateChecker
 {
-    public const string AppVersion = "5.1.0";
+    public const string AppVersion = "5.1.1";
     public const string GitHubRepoUrl = "https://github.com/AdamBudac/TrueHDR-Photo-Converter";
     public const string StaticVersionJsonUrl = "https://adambudac.github.io/TrueHDR-Photo-Converter/version.json";
     public const string GitHubReleasesApiUrl = "https://api.github.com/repos/AdamBudac/TrueHDR-Photo-Converter/releases/latest";

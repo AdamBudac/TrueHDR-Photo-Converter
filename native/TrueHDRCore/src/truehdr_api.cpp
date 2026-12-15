@@ -43,7 +43,7 @@ bool non_empty(const char* s) {
 extern "C" {
 
 TRUEHDR_API const char* truehdr_get_version(void) {
-    return "TrueHDRCore 1.1.0 (C++23 | libpng 1.6.59 | libjpeg-turbo 3.2.1 | jpegli 0.12 | libultrahdr 2.0.2 | "
+    return "TrueHDRCore 1.1.1 (C++23 | libpng 1.6.59 | libjpeg-turbo 3.2.1 | jpegli 0.12 | libultrahdr 2.0.2 | "
            "libavif 1.4.2 | libheif 1.23.7+tmap+Main10 | x265 4.3 8+10bit | libjxl 0.13.0+jhgm | "
            "OpenEXR 3.5.5+HTJ2K | lcms2 2.19.1)";
 }

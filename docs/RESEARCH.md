@@ -82,6 +82,10 @@ Zdroje, technické overenia a kľúčové rozhodnutia projektu **TrueHDR Photo C
 - **Rozhodnutie k Ultra HDR JPEG XMP a legacy `hdrgm:` (Možnosť 0):**
   - `libultrahdr 2.0.2` (Scenario 4) zámerne zapisuje iba moderný štandard **ISO 21496-1 `APP2` + CIPA DC-007 `MPF`** (`UHDR_WRITE_ISO=ON`, `UHDR_WRITE_XMP=OFF`) a v primárnom JPEG nekopíruje `APP1 XMP`.
   - Analýza podpory v roku 2026 potvrdila, že čistý ISO 21496-1 natívne dekódujú Chrome/Edge, Apple Safari/Fotky (iOS 18+, macOS 15+), Android 15/16+, Adobe Lightroom/ACR aj Google Photos. Legacy `hdrgm:` 1.0 navyše nepodporuje `use_base_color_space` (Rec.2020) a Android 14 parser nečíta 3-kanálové `<rdf:Seq>`. Používateľ schválil **Možnosť 0** — ponechať referenčný `libultrahdr 2.0.2` muxer bez zásahov a bez krehkého binárneho/XML patchovania.
+- **Forenzná analýza posunu zelených tieňov (`v5.1.1` / `TrueHDRCore 1.1.1`, `2026-12-15`):**
+  - V `color_math.hpp` (`rgb8_to_yuv420_bt709_full`) spôsobovalo `0.5f * 255.0f = 127.5` namiesto ITU-T H.273 `128.0` systematický posun `dCb = −0,61, dCr = −0,44` → `d(B−G) = −1,26` (`718/720` blokov) v `SDR.heic` a `−1,54` v `HDR-GM-SF.heic`. Oprava na `128.0f + u * 255.0f` posun úplne odstránila (`dCb = +0,11`, `d(B−G) = +0,22`, `1/720` zelených blokov).
+  - Nezávislé `min_ev` na kanál v `iso21496.hpp` kódovalo nulový gain (`SDR == HDR`) ako tmavooranžový pixel `(64, 26, 14)`, kde JXL XYB (`sRGB` transfer) posúval `B = 14 → 15,78` (`+1,33` do modra v tieňoch). Zjednotením `[min_all, max_all]` naprieč R/G/B (pri zachovaní `is_multichannel = true`) sa nulový gain kóduje ako neutrálna sivá `(64, 64, 64)` (`Cb = Cr = 128`, `X = 0, B−Y = 0`), čím `HDR-GM-SF.jxl` aj `HDR-GM-HF.*` dosiahli `d(B−G) = 0,00` (`0/720` blokov) a HEIC/JPEG Gain Mapy sa zmenšili o ~70–500 KB.
+  - Mierny zvyškový posun (`+0,20..+0,36`) v 8-bit `4:2:0` `SDR.avif` / `SDR.jpg` / `SDR.heic` je daný fyzikou 8-bitovej `Cb` kvantizácie v hlbokých tieňoch (`Y = 5..11`), kde 1 krok `Cb` znamená skok `+2,04` v `B−G`; 10-bit `HDR-PQ.*`, `SDR.jxl` a `EXR` majú `0/720` posunutých blokov.
 
 ## 8. Zdroje a špecifikácie
 

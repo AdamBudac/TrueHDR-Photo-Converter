@@ -1,6 +1,6 @@
 # Agent Context & Technical Notes (`README-AI-AGENT.md`)
 
-Technical guide, architecture map, and critical gotchas for AI coding agents working in **TrueHDR Photo Converter (`v5.1.0`)**.
+Technical guide, architecture map, and critical gotchas for AI coding agents working in **TrueHDR Photo Converter (`v5.1.1`)**.
 
 ---
 
@@ -69,7 +69,7 @@ Technical guide, architecture map, and critical gotchas for AI coding agents wor
 | `src/TrueHDR.Core/Services/ConversionPipeline.cs` | Codec routing, SDR-first/HDR-first dispatch, per-output start/finish progress, retry & partial cleanup |
 | `src/TrueHDR.Core/Services/BatchProcessor.cs` | Non-destructive folder pipeline, PNG color-space normalization logging & structured logs |
 | `src/TrueHDR.Core/Services/SettingsStore.cs` | Split `settings_app.ini` + `settings_data.cfg` persistence (with legacy `settings.json` fallback) |
-| `src/TrueHDR.Core/Services/UpdateChecker.cs` | GitHub static JSON / Releases API version checker (`v5.1.0`) |
+| `src/TrueHDR.Core/Services/UpdateChecker.cs` | GitHub static JSON / Releases API version checker (`v5.1.1`) |
 | `src/TrueHDR.Core/Cli/CliRunner.cs` | Headless CLI parser (`--cli`, `--input`, `--gm-direction`, `--jpeg-encoder`, `--sdr-suffix`, `--no-sdr-suffix`, `--overwrite`, `--version`) |
 | `src/TrueHDRPhotoConverter/MainWindow.xaml/.cs` | WinUI 3 Fluent Design / MicaAlt 3-layer shell, 2×2 dashboard, single dynamic Process/Stop button, auto window height, live EN/SK/CZ & Light/Dark themes |
 | `src/TrueHDRPhotoConverter/Services/{LocalizationService,NativeFolderPicker}.cs` | Live EN/SK/CZ i18n, pluralized duration formatting & Win32 COM `IFileOpenDialog` picker |

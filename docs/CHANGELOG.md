@@ -5,6 +5,36 @@ Formát vychádza z [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) a p
 
 ---
 
+## [2026-12-15] — Verzia `5.1.1` (`TrueHDRCore 1.1.1`): Oprava stredu chrominancie 8-bit HEIC (`128.0`), zjednotené hranice Gain Máp a aktualizácia webu
+
+**Súbory zmenené:**
+- `native/TrueHDRCore/{src/color_math.hpp,src/iso21496.hpp,src/truehdr_api.cpp,tests/core_smoke_test.cpp}` –
+  - ✅ Opravený stred chrominancie `Cb`/`Cr` v `rgb8_to_yuv420_bt709_full` (`color_math.hpp:337-341`) z `0.5f * 255.0f` (`127.5`) na normových **`128.0f`** podľa ITU-T H.273 — odstránený systematický zelený posun (`dCb = −0,61`, `d(B−G) = −1,26` až `−1,68`) v `SDR.heic` aj `HDR-GM-SF.heic`.
+  - ✅ Zjednotené rozsahové hranice `[min_all, max_all]` naprieč 3 kanálmi v `compute_iso21496_gain_map` (`iso21496.hpp:149-163`) pri zachovaní plnej 3-kanálovej (`is_multichannel = true`) presnosti: oblasti s nulovým gainom (`SDR == HDR`, napr. tmavé tiene) sa kódujú ako presná neutrálna sivá `(v, v, v)` (`Cb = Cr = 128`, `X = 0, B−Y = 0` v JXL XYB), čo eliminuje modrý posun v `HDR-GM-SF.jxl` (`B` drift v Gain Mape `+1,33 → 0,00`) aj chromatickú chybu Gain Mapy v AVIF, HEIC a JPEG, pričom zmenšuje veľkosť Gain Map súborov.
+  - ✅ Zvýšená verzia natívneho jadra na **`TrueHDRCore 1.1.1`** a doplnené unit testy v `core_smoke_test.cpp` (neutrálny `Cb/Cr == 128` pre sivú a neutrálna sivá `(R==G==B)` pre nulový gain).
+- `src/TrueHDR.Core/{TrueHDR.Core.csproj,Services/UpdateChecker.cs}`, `src/TrueHDRPhotoConverter/{TrueHDRPhotoConverter.csproj,MainWindow.xaml.cs}`, `tests/TrueHDR.Core.Tests/SettingsStoreTests.cs` – Zvýšená verzia aplikácie na **`5.1.1`** (`FileVersion = 5.1.1.0`, `BundledLibraries` `TrueHDRCore 1.1.1`).
+- `web/{index.html,app.js,version.json}`, `README.md`, `AGENTS.md`, `docs/{README-SK,README-CZ,README-USER,README-USER-SK,README-USER-CZ,SPEC,TECH-STACK,README-DEVELOPER,README-AI-AGENT,IMPLEMENTATION_PLAN,RESEARCH,CHANGELOG}.md` – Zosynchronizovaná verzia **`5.1.1`** (`TrueHDRCore 1.1.1`, `40.9 MB` ZIP) a dokumentácia zjednotených hraníc Gain Máp.
+
+**Detaily:**
+- ✅ Porovnávacie meranie na všetkých 15 výstupoch 24 Mpx fotky v `temp/output/` (`Q = 95`, `libjpeg-turbo`) v čistom tmavozelenom lesnom pozadí (`y = 0..1200`, 720 blokov `100×100`):
+  - **`SDR.heic`:** surové YUV `dCb = −0,61 → +0,11`, `dCr = −0,44 → −0,04`; farebný posun `d(B−G) = −1,26` (`718/720` zelených blokov) → **`+0,22`** (`1/720`).
+  - **`HDR-GM-SF.jxl` / `HDR-GM-HF.jxl`:** Gain Mapa v nulovom pozadí presne `[64,00, 64,00, 64,00]` / `[191,95, 191,95, 191,95]`, rekonštruované tiene **`d(B−G) = 0,00`** (`0/720` posunutých blokov oproti predošlým `+0,23` / `+0,25`).
+  - **`HDR-GM-SF.avif` / `HDR-GM-HF.avif`:** surová chrominancia Gain Mapy presne `Cb = 128,00, Cr = 128,00` (`0,00` pridaný posun Gain Mapou); `HDR-GM-HF.avif` `0/720` posunutých blokov.
+  - **`HDR-GM-SF.heic` / `HDR-GM-HF.heic`:** Gain Mapa `[64,00, 63,99, 64,00]` / `[191,95, 191,95, 191,95]`, `HDR-GM-SF.heic` zmenšený z `9,67 MB → 9,17 MB` (`−506 KB`), `HDR-GM-HF.heic` z `6,93 MB → 6,44 MB` (`−484 KB`), `HDR-GM-SF.heic` `d(B−G)` opravené z `−1,54 → +0,22`.
+  - **`HDR-GM-SF.jpg`:** Gain Mapa `[80,54, 80,78, 80,29]`, zmenšený z `4,03 MB → 3,96 MB`, `0/720` modro posunutých blokov (`d(B−G) = −0,13`).
+  - **`HDR-PQ.{jxl,avif,heic}`, `SDR.jxl`, `HDR.exr`:** všetky **`0/720`** posunutých blokov (`d(B−G) = 0,00..+0,03`).
+
+**Postup overenia:**
+- `pwsh -File .\scripts\build-all.ps1 -Publish`
+- `.\dist\TrueHDRPhotoConverter\TrueHDRPhotoConverter.exe --version` a `--cli --input .\temp --overwrite` (`Q = 95`, `libjpeg-turbo`)
+- Forenzná analýza všetkých 15 výstupov v `temp/output/` voči `audinka 1_SDR.png` a `audinka 1_HDR.png` + vizuálna kontrola 6× zosilnenej montáže tieňov a validácia `web/`
+
+**Overené:**
+- `pwsh -File .\scripts\build-all.ps1 -Publish`: **PASS** (exit 0), `truehdr_core_test.exe` **ALL C++23 TRUEHDRCORE CODEC CHECKS PASSED** (vrátane `BT.709 128 + neutral GM`), `.NET 10` WinUI 3 **0 Warning(s), 0 Error(s)**, `xUnit` **32/32 PASSED** (`3,63 s`), publikácia `dist/TrueHDRPhotoConverter/` (141 súborov, `113,27 MB`) a `dist/TrueHDRPhotoConverter-v5.1.1-win-x64.zip` (**`40,87 MB`**).
+- `TrueHDRPhotoConverter.exe --cli` (`v5.1.1 | TrueHDRCore 1.1.1`, `Q = 95`, `libjpeg-turbo`): **15/15 succeeded (0 recovered, 0 failed)** v `temp/output/`, potvrdená oprava HEIC aj všetkých Gain Máp.
+
+---
+
 ## [2026-12-14] — Verzia `5.1.0` (`TrueHDRCore 1.1.0`): Adaptívne 1/2 Gain Mapy, normalizácia vstupných PNG, voliteľná prípona `_SDR`, čisté SDR AVIF CICP a hybridný `clang-cl 23.1.7` + `MSVC 14.44` engine
 
 **Súbory zmenené:**

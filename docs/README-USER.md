@@ -2,7 +2,7 @@
 
 **English** | [Slovenčina](./README-USER-SK.md) | [Čeština](./README-USER-CZ.md)
 
-This guide is written for end users of **TrueHDR Photo Converter (`v5.1.0`)**.
+This guide is written for end users of **TrueHDR Photo Converter (`v5.1.1`)**.
 
 ---
 

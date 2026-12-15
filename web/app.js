@@ -41,7 +41,7 @@
       codecs_kicker: "Native C++23 Engine",
       codecs_title: "Codec & HDR Capability Matrix",
       codecs_desc:
-        "TrueHDRCore.dll 1.1.0 compiled with hybrid LLVM clang-cl 23.1.7 + MSVC 14.44 (dynamic runtime SIMD dispatch) and strict 4:2:0 subsampling for JPEG, AVIF, and HEIC (native XYB for JPEG XL).",
+        "TrueHDRCore.dll 1.1.1 compiled with hybrid LLVM clang-cl 23.1.7 + MSVC 14.44 (dynamic runtime SIMD dispatch) and strict 4:2:0 subsampling for JPEG, AVIF, and HEIC (native XYB for JPEG XL).",
       th_format: "Format",
       th_details: "Key Technical Specs",
       th_lib: "Native Library",
@@ -111,7 +111,7 @@
       codecs_kicker: "Natívne C++23 jadro",
       codecs_title: "Prehľad kodekov a HDR podpory",
       codecs_desc:
-        "TrueHDRCore.dll 1.1.0 skompilované hybridne cez LLVM clang-cl 23.1.7 + MSVC 14.44 (dynamický runtime SIMD dispatch) so striktným 4:2:0 pre JPEG, AVIF a HEIC (natívne XYB pre JPEG XL).",
+        "TrueHDRCore.dll 1.1.1 skompilované hybridne cez LLVM clang-cl 23.1.7 + MSVC 14.44 (dynamický runtime SIMD dispatch) so striktným 4:2:0 pre JPEG, AVIF a HEIC (natívne XYB pre JPEG XL).",
       th_format: "Formát",
       th_details: "Technické parametre",
       th_lib: "Natívna knižnica",
@@ -181,7 +181,7 @@
       codecs_kicker: "Nativní C++23 jádro",
       codecs_title: "Přehled kodeků a HDR podpory",
       codecs_desc:
-        "TrueHDRCore.dll 1.1.0 zkompilované hybridně přes LLVM clang-cl 23.1.7 + MSVC 14.44 (dynamický runtime SIMD dispatch) se striktním 4:2:0 pro JPEG, AVIF a HEIC (nativní XYB pro JPEG XL).",
+        "TrueHDRCore.dll 1.1.1 zkompilované hybridně přes LLVM clang-cl 23.1.7 + MSVC 14.44 (dynamický runtime SIMD dispatch) se striktním 4:2:0 pro JPEG, AVIF a HEIC (nativní XYB pro JPEG XL).",
       th_format: "Formát",
       th_details: "Technické parametry",
       th_lib: "Nativní knihovna",
@@ -213,10 +213,10 @@
   };
 
   let releaseMeta = {
-    version: "5.1.0",
+    version: "5.1.1",
     size: "40.9 MB",
     url: "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases",
-    download_url: "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.1.0/TrueHDRPhotoConverter-v5.1.0-win-x64.zip",
+    download_url: "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.1.1/TrueHDRPhotoConverter-v5.1.1-win-x64.zip",
   };
 
   function safeStorageGet(key) {

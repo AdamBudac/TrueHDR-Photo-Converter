@@ -334,11 +334,12 @@ inline YUV420Image8 rgb8_to_yuv420_bt709_full(const ImageRGB8& img) {
                     v_sum += (r - luma) * v_scale;
                 }
             }
-            float cb = (u_sum * 0.25f) + 0.5f;
-            float cr = (v_sum * 0.25f) + 0.5f;
+            // ITU-T H.273 full-range 8-bit neutral chroma center is 128.0 (not 0.5*255 = 127.5)
+            const float cb = 128.0f + (u_sum * 0.25f) * 255.0f;
+            const float cr = 128.0f + (v_sum * 0.25f) * 255.0f;
             const size_t cidx = static_cast<size_t>(cy) * out.uv_width + cx;
-            out.u[cidx] = static_cast<uint8_t>(std::lround(std::clamp(cb, 0.0f, 1.0f) * 255.0f));
-            out.v[cidx] = static_cast<uint8_t>(std::lround(std::clamp(cr, 0.0f, 1.0f) * 255.0f));
+            out.u[cidx] = static_cast<uint8_t>(std::lround(std::clamp(cb, 0.0f, 255.0f)));
+            out.v[cidx] = static_cast<uint8_t>(std::lround(std::clamp(cr, 0.0f, 255.0f)));
         }
     }
     return out;

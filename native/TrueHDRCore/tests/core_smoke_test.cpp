@@ -209,7 +209,43 @@ int main() {
             CHECK_COND(std::abs(pq_lut[p3_px[1]] - 0.0457f) < 0.01f, "P3 PQ red G->Rec.2020 mismatch");
             CHECK_COND(std::abs(pq_lut[p3_px[3]] - 1.0f) < 0.01f, "P3 PQ D65 white must stay 1.0");
         }
-        std::cout << "[Unit checks] compute_gain_map_quality + odd/tiny GM + HLG/P3-PQ math OK\n";
+        // ITU-T H.273 full-range 8-bit YUV neutral chroma center check (must be 128, not 127.5)
+        {
+            truehdr::ImageRGB8 gray_img;
+            gray_img.width = 4; gray_img.height = 4;
+            gray_img.pixels.assign(4u * 4u * 3u, 64u);
+            auto yuv = truehdr::rgb8_to_yuv420_bt709_full(gray_img);
+            CHECK_COND(yuv.y[0] == 64u, "BT.709 full Y for neutral gray 64 must be 64");
+            CHECK_COND(yuv.u[0] == 128u && yuv.v[0] == 128u, "BT.709 full Cb/Cr for neutral gray must be exact 128");
+        }
+
+        // Unified Gain Map [min_all, max_all] check: zero-gain pixels must encode as neutral gray (R==G==B)
+        {
+            truehdr::ImageRGB8 gm_sdr;
+            gm_sdr.width = 4; gm_sdr.height = 4;
+            gm_sdr.pixels.assign(4u * 4u * 3u, 0u);
+            std::vector<float> gm_hdr(4u * 4u * 3u, 0.0f);
+            // Pixel 0: zero-gain dark green (SDR == HDR); Pixel 1: red-only negative gain; Pixel 2: highlight boost
+            gm_sdr.pixels[0] = 0; gm_sdr.pixels[1] = 15; gm_sdr.pixels[2] = 12;
+            const auto& slut = truehdr::srgb_eotf_lut();
+            truehdr::rgb709_to_rgb2020(slut[0], slut[15], slut[12], gm_hdr[0], gm_hdr[1], gm_hdr[2]);
+            gm_sdr.pixels[3] = 200; gm_sdr.pixels[4] = 10; gm_sdr.pixels[5] = 10;
+            gm_hdr[3] = 0.05f; gm_hdr[4] = 0.05f; gm_hdr[5] = 0.05f;
+            gm_sdr.pixels[6] = 255; gm_sdr.pixels[7] = 255; gm_sdr.pixels[8] = 255;
+            gm_hdr[6] = 3.0f; gm_hdr[7] = 2.0f; gm_hdr[8] = 2.0f;
+            auto gmc = truehdr::compute_iso21496_gain_map(gm_hdr, gm_sdr, TRUEHDR_GM_SDR_FIRST, false);
+            CHECK_COND(gmc.meta.gain_map_min_ev[0] == gmc.meta.gain_map_min_ev[1] &&
+                       gmc.meta.gain_map_min_ev[1] == gmc.meta.gain_map_min_ev[2],
+                       "Gain map min_ev must be unified across RGB channels");
+            CHECK_COND(gmc.meta.gain_map_max_ev[0] == gmc.meta.gain_map_max_ev[1] &&
+                       gmc.meta.gain_map_max_ev[1] == gmc.meta.gain_map_max_ev[2],
+                       "Gain map max_ev must be unified across RGB channels");
+            CHECK_COND(gmc.gain_map.pixels[0] == gmc.gain_map.pixels[1] &&
+                       gmc.gain_map.pixels[1] == gmc.gain_map.pixels[2],
+                       "Zero-gain pixel must encode as strictly neutral gray (R==G==B) in gain map");
+        }
+
+        std::cout << "[Unit checks] compute_gain_map_quality + odd/tiny GM + HLG/P3-PQ + BT.709 128 + neutral GM OK\n";
     }
 
     const fs::path tmp = fs::temp_directory_path() / "truehdr_core_smoke";

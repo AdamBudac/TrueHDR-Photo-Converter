@@ -1,6 +1,6 @@
 # 🧰 Tech Stack, Libraries & Tooling (`TECH-STACK.md`)
 
-Pinned technical stack and developer tooling for **TrueHDR Photo Converter (`v5.1.0`)**.
+Pinned technical stack and developer tooling for **TrueHDR Photo Converter (`v5.1.1`)**.
 
 ---
 
@@ -16,7 +16,7 @@ Pinned technical stack and developer tooling for **TrueHDR Photo Converter (`v5.
 
 ---
 
-## 2. Native C++23 Codec Engine (`native/TrueHDRCore` → `TrueHDRCore.dll` `1.1.0`)
+## 2. Native C++23 Codec Engine (`native/TrueHDRCore` → `TrueHDRCore.dll` `1.1.1`)
 
 All codecs are compiled statically from official C/C++ sources using the project-local **hybrid portable toolchain** (`.tools/llvm/` `LLVM/clang-cl 23.1.7` + `lld-link` for SIMD/C++-heavy ports `highway`, `libjxl`, `jpegli`, `aom`, `openjph`, `imath`, `libpng`, `libultrahdr`, and `TrueHDRCore.dll`; `.tools/msvc/` `MSVC 14.44` for NASM/Meson ports `x265`, `dav1d`, `libjpeg-turbo`, `lcms`, `libheif`, `libavif`, `openexr`, etc.; `/MD` CRT via `native/triplets/x64-windows-portable.cmake`, pinned vcpkg baseline `794de0fc4752561d5a17c34f83195b3192e9764f`) with pure runtime dynamic SIMD dispatch (`SSE2`/`SSE4`/`AVX2`/`AVX3_DL`/`ZEN4`/`SPR`/`AVX10_2`) — **zero Python, zero FFmpeg, zero external CLI binaries**:
 

@@ -74,7 +74,7 @@ public sealed partial class MainWindow : Window
     [
         (".NET Runtime", "10.0", "Lib_DotNet"),
         ("WinUI 3 / Windows App SDK", "2.7.0", "Lib_WinUI"),
-        ("TrueHDRCore (C++23)", "1.1.0", "Lib_Core"),
+        ("TrueHDRCore (C++23)", "1.1.1", "Lib_Core"),
         ("libpng", "1.6.59", "Lib_Png"),
         ("libjpeg-turbo", "3.2.1", "Lib_JpegTurbo"),
         ("jpegli", "0.12 (google/jpegli)", "Lib_Jpegli"),

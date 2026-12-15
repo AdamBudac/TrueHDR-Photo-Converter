@@ -15,7 +15,7 @@ public class SettingsStoreTests
         {
             var defaults = new AppSettings();
             Assert.False(defaults.SdrSuffixEnabled);
-            Assert.Equal("5.1.0", UpdateChecker.AppVersion);
+            Assert.Equal("5.1.1", UpdateChecker.AppVersion);
 
             string cfgPath = Path.Combine(tmp, SettingsStore.DataCfgFileName);
             var original = new AppSettings

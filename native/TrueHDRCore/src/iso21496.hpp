@@ -146,13 +146,22 @@ inline GainMapComputation compute_iso21496_gain_map(
         }
     }
 
+    // Unify [min_ev, max_ev] bounds across R/G/B channels while preserving 3-channel per-pixel gain data:
+    // guarantees zero-gain regions (SDR == HDR, e.g. dark shadows) encode as strictly neutral gray (v, v, v)
+    // instead of chromatic dark values that drift blue under JXL XYB (sRGB transfer) and 4:2:0 YCbCr codecs.
+    float min_all = std::numeric_limits<float>::infinity();
+    float max_all = -std::numeric_limits<float>::infinity();
     for (int c = 0; c < 3; ++c) {
-        if (!std::isfinite(min_ev[c])) min_ev[c] = 0.0f;
-        if (!std::isfinite(max_ev[c])) max_ev[c] = 0.001f;
-        if (max_ev[c] < min_ev[c] + 1e-4f) {
-            max_ev[c] = min_ev[c] + 1e-4f;
-        }
+        if (std::isfinite(min_ev[c]) && min_ev[c] < min_all) min_all = min_ev[c];
+        if (std::isfinite(max_ev[c]) && max_ev[c] > max_all) max_all = max_ev[c];
     }
+    if (!std::isfinite(min_all)) min_all = 0.0f;
+    if (!std::isfinite(max_all)) max_all = 0.001f;
+    if (max_all < min_all + 1e-4f) {
+        max_all = min_all + 1e-4f;
+    }
+    min_ev = {min_all, min_all, min_all};
+    max_ev = {max_all, max_all, max_all};
 
     GainMapComputation out;
     out.hdr_peak_linear = peak_lin;

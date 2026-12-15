@@ -1,9 +1,9 @@
 {
-  "version": "5.1.0",
+  "version": "5.1.1",
   "url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases",
-  "download_url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.1.0/TrueHDRPhotoConverter-v5.1.0-win-x64.zip",
+  "download_url": "https://github.com/AdamBudac/TrueHDR-Photo-Converter/releases/download/v5.1.1/TrueHDRPhotoConverter-v5.1.1-win-x64.zip",
   "release_date": "2026-12-15",
   "size": "40.9 MB",
   "platform": "Windows 11 / 10 (64-bit x64)",
-  "notes": "Selectable libjpeg-turbo / jpegli JPEG encoder, optional _SDR filename suffix, adaptive 1/2-resolution Gain Maps with Q=100 full-resolution lossless mode, automatic PNG color-space normalization (Display P3 / Adobe RGB / HLG), pure CICP SDR AVIF, and hybrid LLVM clang-cl + MSVC dynamic SIMD native engine."
+  "notes": "Fixed 8-bit full-range BT.709 chroma center (128.0) eliminating green tint in SDR/GainMap HEIC shadows, unified 3-channel Gain Map min/max bounds for neutral-gray zero-gain shadows across JXL/AVIF/HEIC/JPEG, plus v5.1.0 features (jpegli, _SDR suffix, adaptive 1/2 Gain Maps, PNG color normalization, hybrid clang-cl + MSVC SIMD)."
 }
